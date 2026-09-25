@@ -1,0 +1,45 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Nomba\Resources;
+
+use Nomba\Nomba;
+use Nomba\Util;
+
+/**
+ * Single-transaction lookups. A lookup needs at least one of transactionRef, merchantTxRef, orderReference
+ * (online checkout order reference) or orderId (online checkout order id).
+ */
+final class Requery
+{
+    public function __construct(private readonly Nomba $client)
+    {
+    }
+
+    /**
+     * GET /v1/transactions/accounts/single
+     *
+     * @param array{transactionRef?: string, merchantTxRef?: string, orderReference?: string, orderId?: string} $lookup
+     */
+    public function fetchParentTransaction(array $lookup): ?array
+    {
+        return $this->client->request('GET', '/v1/transactions/accounts/single', query: $lookup);
+    }
+
+    /** GET /v1/transactions/accounts/{subAccountId}/single */
+    public function fetchSubAccountTransaction(string $subAccountId, array $lookup): ?array
+    {
+        return $this->client->request('GET', '/v1/transactions/accounts/' . Util::pathId($subAccountId) . '/single', query: $lookup);
+    }
+
+    /**
+     * GET /v1/transactions/requery/{sessionId}. Use for transfers made through both parent and sub accounts.
+     * Nomba-to-Nomba wallet transfers return no sessionId; use fetchParentTransaction or
+     * fetchSubAccountTransaction for those instead.
+     */
+    public function requeryBySession(string $sessionId): ?array
+    {
+        return $this->client->request('GET', '/v1/transactions/requery/' . Util::pathId($sessionId));
+    }
+}

@@ -1,0 +1,50 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Nomba\Resources;
+
+use Nomba\Nomba;
+use Nomba\Util;
+
+/** Mobile money collections (DRC). */
+final class GlobalCollections
+{
+    public function __construct(private readonly Nomba $client)
+    {
+    }
+
+    /**
+     * GET /v1/global-collection/drc/inflow/providers
+     *
+     * @return list<array{code: string, displayName: string}> pass code as topupVendor
+     */
+    public function inflowProviders(): ?array
+    {
+        return $this->client->request('GET', '/v1/global-collection/drc/inflow/providers');
+    }
+
+    /**
+     * POST /v1/global-collection/inflow/initiate. Prompts the customer to approve the charge on their phone.
+     * The idempotencyKey is sent in the body, where the API dedupes on it; the SDK generates a UUID when you
+     * omit it. After an OutcomeUnknownException, retry with the exception's idempotencyKey. After a definite
+     * rejection, use a new key.
+     *
+     * @param array{phoneNumber: string, callbackUrl: string, amount: int|float, currency: string, topupVendor: string, idempotencyKey?: string} $params
+     * @return array{transactionReference: string, status: string, message?: string, idempotencyKey?: string}
+     */
+    public function initiateInflow(array $params, ?string $idempotencyKey = null): ?array
+    {
+        $key = ($params['idempotencyKey'] ?? '') ?: ($idempotencyKey ?: Util::uuid());
+        return $this->client->request('POST', '/v1/global-collection/inflow/initiate', body: array_merge($params, ['idempotencyKey' => $key]), idempotencyKey: $key);
+    }
+
+    /**
+     * GET /v1/global-collection/transactions/{transactionId}, with the transactionReference from initiateInflow.
+     * Status PENDING_APPROVAL: no outcome within the polling window; it can still settle later.
+     */
+    public function getTransaction(string $transactionId): ?array
+    {
+        return $this->client->request('GET', '/v1/global-collection/transactions/' . Util::pathId($transactionId));
+    }
+}

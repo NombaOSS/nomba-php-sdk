@@ -1,0 +1,80 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Nomba\Resources;
+
+use Nomba\Nomba;
+use Nomba\Util;
+
+final class DirectDebits
+{
+    public function __construct(private readonly Nomba $client)
+    {
+    }
+
+    /**
+     * POST /v1/direct-debits.
+     * ponytail: this endpoint's response envelope is { responseCode, responseMessage, data }, unlike every
+     * other endpoint's { code, description, data }; confirmed from the spec's own example, not guessed.
+     *
+     * frequency is typed to the spec's enum: VARIABLE, WEEKLY, EVERY_TWO_WEEKS, MONTHLY, EVERY_TWO_MONTHS ...
+     * EVERY_TWELVE_MONTHS. The prose guide's table has QUARTERLY but no EVERY_TWO_WEEKS; the two disagree and
+     * haven't been checked against a real call.
+     *
+     * @param array{customerAccountNumber: string, bankCode: string, customerName: string, customerAddress?: string, customerAccountName: string, amount: int|float, frequency: string, narration?: string, customerPhoneNumber?: string, merchantReference: string, startDate: string, endDate: string, customerEmail: string, startImmediately?: bool} $params
+     *        merchantReference is a numeric string, unique per transaction, and the default idempotency key.
+     * @return array{mandateId: string, merchantReference: string, phoneNumber: string, description: string}
+     */
+    public function createMandate(array $params, ?string $idempotencyKey = null): ?array
+    {
+        return $this->client->request(
+            'POST',
+            '/v1/direct-debits',
+            body: $params,
+            idempotencyKey: $idempotencyKey ?? $params['merchantReference'] ?? null,
+            codeField: 'responseCode',
+            descriptionField: 'responseMessage',
+        );
+    }
+
+    /** GET /v1/direct-debits/status?mandateId={mandateId} */
+    public function getMandateStatus(string $mandateId): ?array
+    {
+        return $this->client->request('GET', '/v1/direct-debits/status', query: ['mandateId' => $mandateId]);
+    }
+
+    /**
+     * POST /v1/direct-debits/debit-mandate. There is no per-transaction reference to default the idempotency
+     * key to (mandateId is stable across every debit on that mandate), so pass your own if you need retries
+     * deduplicated; otherwise the client generates a fresh one per call.
+     *
+     * @param array{mandateId: string, amount: string} $params amount is a decimal string, e.g. "110.00"
+     */
+    public function debitMandate(array $params, ?string $idempotencyKey = null): ?array
+    {
+        return $this->client->request('POST', '/v1/direct-debits/debit-mandate', body: $params, idempotencyKey: $idempotencyKey);
+    }
+
+    /**
+     * GET /v1/direct-debits/mandates. The spec types items as a single object; the guide's example shows an
+     * array (typed here as the guide shows). Dates may come back as [year, month, day, hour, minute] arrays.
+     *
+     * @param array{page: int, pageSize: int, from?: string, to?: string, status?: string} $params
+     */
+    public function listMandates(array $params): ?array
+    {
+        return $this->client->request('GET', '/v1/direct-debits/mandates', query: $params);
+    }
+
+    /**
+     * PUT /v1/direct-debits/update-status. mandateId is not a safe default idempotency key (same reasoning
+     * as debitMandate); pass your own if you need a retry deduplicated.
+     *
+     * @param array{mandateId: string, status: 'SUSPEND'|'ACTIVE'|'DELETE'} $params
+     */
+    public function updateMandateStatus(array $params, ?string $idempotencyKey = null): ?array
+    {
+        return $this->client->request('PUT', '/v1/direct-debits/update-status', body: $params, idempotencyKey: $idempotencyKey);
+    }
+}

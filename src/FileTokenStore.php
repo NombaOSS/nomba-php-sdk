@@ -1,0 +1,74 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Nomba;
+
+/**
+ * The default store: a JSON file shared by every process on one server, locked with flock. The OS releases
+ * the lock when its holder exits, so a crashed process cannot block the others.
+ * For several servers, use a shared store and lock instead (see Psr16TokenStore and SymfonyTokenLock).
+ *
+ * The file holds live access tokens, so it is written with mode 0600, and a symlink or a file owned by
+ * another user is refused. Prefer a private directory over the shared system temp dir where you can.
+ */
+final class FileTokenStore implements TokenStore, TokenLock
+{
+    public function __construct(private readonly string $path)
+    {
+    }
+
+    public function get(): ?array
+    {
+        if (!is_file($this->path)) {
+            return null;
+        }
+        $this->assertOwned();
+        $token = json_decode((string) file_get_contents($this->path), true);
+        return is_array($token) ? $token : null;
+    }
+
+    public function set(array $token): void
+    {
+        // Write then rename, so readers never see a half-written file. tempnam creates it with mode 0600.
+        $tmp = tempnam(dirname($this->path), 'nomba');
+        if ($tmp === false) {
+            throw new \RuntimeException('Cannot create a temp file next to ' . $this->path);
+        }
+        if (file_put_contents($tmp, json_encode($token, JSON_THROW_ON_ERROR)) === false || !rename($tmp, $this->path)) {
+            @unlink($tmp);
+            throw new \RuntimeException('Cannot write the token file ' . $this->path);
+        }
+    }
+
+    public function clear(): void
+    {
+        if (file_exists($this->path) && !unlink($this->path)) {
+            throw new \RuntimeException('Cannot delete the token file ' . $this->path);
+        }
+    }
+
+    public function synchronized(callable $fn): mixed
+    {
+        $handle = fopen($this->path . '.lock', 'c');
+        if ($handle === false || !flock($handle, LOCK_EX)) {
+            throw new \RuntimeException('Cannot lock ' . $this->path . '.lock');
+        }
+        try {
+            return $fn();
+        } finally {
+            flock($handle, LOCK_UN);
+            fclose($handle);
+        }
+    }
+
+    private function assertOwned(): void
+    {
+        if (is_link($this->path)) {
+            throw new \RuntimeException('Refusing a symlinked token file: ' . $this->path);
+        }
+        if (function_exists('posix_geteuid') && fileowner($this->path) !== posix_geteuid()) {
+            throw new \RuntimeException('Refusing a token file owned by another user: ' . $this->path);
+        }
+    }
+}

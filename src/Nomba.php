@@ -1,0 +1,405 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Copyright (c) 2026 Nomba. All rights reserved.
+ *
+ * This software is the confidential and proprietary information of Nomba.
+ * You shall not disclose such Confidential Information and shall use it only
+ * in accordance with the terms of the license agreement you entered into with
+ * Nomba.
+ * 
+ * @package Nomba\SDK
+ * @author Nomba <support@nomba.com>
+ * @license MIT
+ * @version 1.0.0
+ * @link https://developer.nomba.com
+ * @since 1.0.0
+ * @category Nomba
+ * @copyright 2026 Nomba
+ */
+
+namespace Nomba;
+
+use Nomba\Resources\Accounts;
+use Nomba\Resources\VirtualAccounts;
+use Nomba\Resources\Checkout;
+use Nomba\Resources\Charge;
+use Nomba\Resources\Transfers;
+use Nomba\Resources\Requery;
+use Nomba\Resources\DirectDebits;
+use Nomba\Resources\Transactions;
+use Nomba\Resources\Terminals;
+use Nomba\Resources\Bills;
+use Nomba\Resources\AirtimeData;
+use Nomba\Resources\GlobalCollections;
+use Nomba\Resources\GlobalPayout;
+use Nomba\Resources\Webhooks;
+
+/**
+ * Nomba API client. Mirrors nomba-node-sdk's Nomba class.
+ *
+ * @phpstan-type TokenData array{businessId: string, access_token: string, refresh_token: string, expiresAt: string}
+ */
+final class Nomba
+{
+    private const BASE_URLS = [
+        'production' => 'https://api.nomba.com',
+        'sandbox' => 'https://sandbox.nomba.com',
+    ];
+
+    // Docs: refresh the access_token at least 5 minutes before it expires.
+    private const REFRESH_MARGIN_S = 300;
+    // A failed store->set() is retried this many times (100ms, 200ms apart) before giving up on the shared copy.
+    private const SET_RETRIES = 2;
+
+    public readonly Accounts $accounts;
+    public readonly VirtualAccounts $virtualAccounts;
+    public readonly Checkout $checkout;
+    public readonly Charge $charge;
+    public readonly Transfers $transfers;
+    public readonly Requery $requery;
+    public readonly DirectDebits $directDebits;
+    public readonly Transactions $transactions;
+    public readonly Terminals $terminals;
+    public readonly Bills $bills;
+    public readonly AirtimeData $airtimeData;
+    public readonly GlobalCollections $globalCollections;
+    public readonly GlobalPayout $globalPayout;
+    public readonly Webhooks $webhooks;
+    public readonly string $environment;
+
+    private readonly string $baseUrl;
+    private readonly TokenStore $store;
+    private readonly ?TokenLock $lock;
+    private readonly \Closure $onStoreError;
+    private readonly \Closure $transport;
+    // This process's copy of the latest token, used when the shared store is failing.
+    private ?array $local = null;
+    // True when the last store->set() failed, so $local is newer than whatever the store holds.
+    private bool $unsynced = false;
+
+    /**
+     * @param string $accountId The parent accountId of the business.
+     * @param string $environment "production" (default) or "sandbox". Credentials and environment must match.
+     * @param TokenStore|null $tokenStore Where the token is kept. Defaults to a FileTokenStore in the system temp dir,
+     *                                   shared by every process on this server.
+     * @param TokenLock|null $tokenLock Serializes auth across processes. Defaults to the store, if it is also a TokenLock.
+     * @param callable|null $onStoreError Called when the token store fails; requests keep working from this process's copy. Defaults to error_log.
+     * @param int $timeoutMs Per-request timeout.
+     * @param int $maxAttempts Total tries per GET request (or any request hitting 429). Mutating calls always make one attempt.
+     * @param int $retryDelayMs Delay before the first retry; it doubles each time.
+     * @param callable|null $transport fn(string $method, string $url, array $headers, ?string $body, int $timeoutMs): array{int, string}
+     *                                 (status, raw body). Throws on network failure. Defaults to ext-curl.
+     */
+    public function __construct(
+        private readonly string $clientId,
+        private readonly string $clientSecret,
+        private readonly string $accountId,
+        string $environment = 'production',
+        ?TokenStore $tokenStore = null,
+        ?TokenLock $tokenLock = null,
+        ?callable $onStoreError = null,
+        private readonly int $timeoutMs = 30_000,
+        private readonly int $maxAttempts = 3,
+        private readonly int $retryDelayMs = 500,
+        ?callable $transport = null,
+    ) {
+        if (!isset(self::BASE_URLS[$environment])) {
+            throw new \InvalidArgumentException("Unknown environment \"$environment\"; use \"production\" or \"sandbox\"");
+        }
+        $this->environment = $environment;
+        $this->baseUrl = self::BASE_URLS[$environment];
+        // One file per client and environment, since each has its own session.
+        $this->store = $tokenStore ?? new FileTokenStore(
+            sys_get_temp_dir() . '/nomba-token-' . substr(hash('sha256', "$environment|$clientId"), 0, 16) . '.json',
+        );
+        $this->lock = $tokenLock ?? ($this->store instanceof TokenLock ? $this->store : null);
+        $this->onStoreError = \Closure::fromCallable($onStoreError ?? static fn (\Throwable $e) => error_log((string) $e));
+        $this->transport = \Closure::fromCallable($transport ?? self::curl(...));
+        $this->accounts = new Accounts($this);
+        $this->virtualAccounts = new VirtualAccounts($this);
+        $this->checkout = new Checkout($this);
+        $this->charge = new Charge($this);
+        $this->transfers = new Transfers($this);
+        $this->requery = new Requery($this);
+        $this->directDebits = new DirectDebits($this);
+        $this->transactions = new Transactions($this);
+        $this->terminals = new Terminals($this);
+        $this->bills = new Bills($this);
+        $this->airtimeData = new AirtimeData($this);
+        $this->globalCollections = new GlobalCollections($this);
+        $this->globalPayout = new GlobalPayout($this);
+        $this->webhooks = new Webhooks($this);
+    }
+
+    /** POST /v1/auth/token/issue */
+    public function issueToken(): array
+    {
+        return $this->locked(fn () => $this->issue());
+    }
+
+    /** POST /v1/auth/token/refresh */
+    public function refreshToken(): array
+    {
+        return $this->locked(function () {
+            $t = $this->read() ?? throw new \LogicException('No token to refresh; call issueToken() first');
+            return $this->refresh($t);
+        });
+    }
+
+    /** POST /v1/auth/token/revoke. No-op if no token is held. */
+    public function revokeToken(): void
+    {
+        $this->locked(function () {
+            $t = $this->read();
+            if ($t === null) {
+                return;
+            }
+            $this->send('POST', '/v1/auth/token/revoke', body: [
+                'clientId' => $this->clientId,
+                'access_token' => $t['access_token'],
+            ]);
+            $this->local = null;
+            $this->unsynced = false;
+            try {
+                $this->store->clear();
+            } catch (\Throwable $e) {
+                ($this->onStoreError)($e);
+            }
+        });
+    }
+
+    /**
+     * Authenticated call. Issues or refreshes the token as needed; returns the response `data`.
+     * `okCodes` lists the body codes that are not errors. Every non-GET call carries an idempotency key.
+     *
+     * @param array<string, string|int|float|bool|null> $query null values are dropped
+     */
+    public function request(
+        string $method,
+        string $path,
+        array $query = [],
+        mixed $body = null,
+        array $okCodes = ['00'],
+        string|int|null $idempotencyKey = null,
+        string $codeField = 'code',
+        string $descriptionField = 'description',
+    ): mixed {
+        // Resources default the key to a caller's reference, which may be numeric (e.g. merchantReference).
+        $idempotencyKey = $idempotencyKey === null ? null : (string) $idempotencyKey;
+        $query = array_map(
+            static fn ($v) => is_bool($v) ? ($v ? 'true' : 'false') : (string) $v,
+            array_filter($query, static fn ($v) => $v !== null),
+        );
+        $url = $query ? $path . '?' . http_build_query($query) : $path;
+        // One key for every attempt of this call, including the retry after a 401 token renewal.
+        $key = $method === 'GET' ? null : ($idempotencyKey ?: Util::uuid());
+        if ($key !== null) {
+            Util::assertKey($key);
+        }
+        $args = compact('body', 'okCodes', 'codeField', 'descriptionField') + ['idempotencyKey' => $key];
+        $token = $this->accessToken();
+        try {
+            return $this->send($method, $url, ...['bearer' => $token] + $args);
+        } catch (NombaException $e) {
+            // Docs: a 401 signals the access_token expired; renew it and retry once.
+            if ($e->status !== 401) {
+                throw $e;
+            }
+            return $this->send($method, $url, ...['bearer' => $this->accessToken($token)] + $args);
+        }
+    }
+
+    // Every issue, refresh and revoke runs under the lock, so only one process authenticates at a time.
+    private function locked(callable $fn): mixed
+    {
+        return $this->lock ? $this->lock->synchronized($fn) : $fn();
+    }
+
+    private function issue(): array
+    {
+        return $this->save($this->send('POST', '/v1/auth/token/issue', body: [
+            'grant_type' => 'client_credentials',
+            'client_id' => $this->clientId,
+            'client_secret' => $this->clientSecret,
+        ]));
+    }
+
+    private function refresh(array $t): array
+    {
+        return $this->save($this->send(
+            'POST',
+            '/v1/auth/token/refresh',
+            body: ['grant_type' => 'refresh_token', 'refresh_token' => $t['refresh_token']],
+            bearer: $t['access_token'],
+        ));
+    }
+
+    private function save(array $token): array
+    {
+        // Nomba has already rotated the session, so this token must not be lost even if the store fails.
+        $this->local = $token;
+        for ($attempt = 0; ; $attempt++) {
+            try {
+                $this->store->set($token);
+                $this->unsynced = false;
+                return $token;
+            } catch (\Throwable $e) {
+                if ($attempt === self::SET_RETRIES) {
+                    $this->unsynced = true;
+                    ($this->onStoreError)($e);
+                    return $token;
+                }
+                usleep(100_000 * ($attempt + 1));
+            }
+        }
+    }
+
+    /** The shared store's token, or this process's newer copy when the store is failing or behind. */
+    private function read(): ?array
+    {
+        try {
+            $stored = $this->store->get();
+        } catch (\Throwable $e) {
+            ($this->onStoreError)($e);
+            return $this->local;
+        }
+        $local = $this->local;
+        // The store is authoritative unless our last write to it failed.
+        if ($local === null || !$this->unsynced) {
+            return $stored;
+        }
+        return $stored === null || strtotime($local['expiresAt']) > strtotime($stored['expiresAt']) ? $local : $stored;
+    }
+
+    /** A stored token that is not `rejected` and is not within 5 minutes of expiry, else renew. */
+    private function accessToken(?string $rejected = null): string
+    {
+        $usable = static fn (?array $t) => $t !== null
+            && $t['access_token'] !== $rejected
+            && strtotime($t['expiresAt']) - time() > self::REFRESH_MARGIN_S;
+        $cached = $this->read();
+        if ($usable($cached)) {
+            return $cached['access_token'];
+        }
+        $renewed = $this->locked(function () use ($usable) {
+            // Another instance may have renewed while we waited for the lock.
+            $current = $this->read();
+            if ($usable($current)) {
+                return $current;
+            }
+            if ($current === null) {
+                return $this->issue();
+            }
+            try {
+                return $this->refresh($current);
+            } catch (NombaException $e) {
+                // Only a rejected refresh_token warrants a full re-issue; not network, 429 or 5xx errors.
+                if (in_array($e->status, [400, 401, 403], true)) {
+                    return $this->issue();
+                }
+                throw $e;
+            }
+        });
+        return $renewed['access_token'];
+    }
+
+    /**
+     * One logical request, retried where that is verified safe:
+     * - 429: never processed, so always retried, on GETs and mutating calls alike.
+     * - GET: also retried on a timeout, network error, 5xx or 409, since reading data twice is harmless.
+     * - A mutating call (has an idempotencyKey): NOT auto-retried on a timeout, network error, 5xx or 409.
+     *   A live sandbox check (2026-09-22) showed X-Idempotent-key does not dedupe duplicate transfers or
+     *   checkout orders. Such a call fails after one attempt with OutcomeUnknownException.
+     * - Any other 4xx, or a non-ok body code: a definite rejection, thrown as is, no retry.
+     */
+    private function send(
+        string $method,
+        string $path,
+        mixed $body = null,
+        ?string $bearer = null,
+        array $okCodes = ['00'],
+        ?string $idempotencyKey = null,
+        string $codeField = 'code',
+        string $descriptionField = 'description',
+    ): mixed {
+        // An empty PHP array is sent as {}, since every body here is an object.
+        $payload = match (true) {
+            $body === null => null,
+            $body === [] => '{}',
+            default => json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES),
+        };
+        $headers = ['accountId' => $this->accountId];
+        if ($payload !== null) {
+            $headers['Content-Type'] = 'application/json';
+        }
+        if ($bearer) {
+            $headers['Authorization'] = "Bearer $bearer";
+        }
+        if ($idempotencyKey) {
+            $headers['X-Idempotent-key'] = $idempotencyKey;
+        }
+        for ($attempt = 1; ; $attempt++) {
+            try {
+                [$status, $raw] = ($this->transport)($method, $this->baseUrl . $path, $headers, $payload, $this->timeoutMs);
+                $ok = $status >= 200 && $status < 300;
+                $json = json_decode($raw, true);
+                if (!is_array($json)) {
+                    // A 2xx we could not read (cut off, not JSON): whether it took effect is unknown.
+                    if ($ok) {
+                        throw new \RuntimeException("Unreadable response (HTTP $status)");
+                    }
+                    $json = null;
+                }
+                // Docs: a 200 does not always mean success; the body's code field must be "00" (or one the caller accepts).
+                $code = $json[$codeField] ?? null;
+                if (!$ok || $json === null || !is_string($code) || !in_array($code, $okCodes, true)) {
+                    $description = $json[$descriptionField] ?? null;
+                    throw new NombaException(
+                        $status,
+                        is_string($code) ? $code : (string) $status,
+                        is_string($description) ? $description : "HTTP $status",
+                    );
+                }
+                return $json['data'] ?? null;
+            } catch (\Exception $e) {
+                $status = $e instanceof NombaException ? $e->status : null;
+                // 409 is "same key still being processed" (retry) or a real key conflict (definite): only the message tells them apart.
+                $inFlight = $status === 409 && preg_match('/being processed|retry/i', $e->description);
+                if ($status !== null && $status < 500 && $status !== 408 && $status !== 429 && !$inFlight) {
+                    throw $e;
+                }
+                // Verified unsafe to retry a mutating call on anything but 429 (see this method's doc comment).
+                $safeToRepeat = $status === 429 || $method === 'GET';
+                if ($attempt < $this->maxAttempts && $safeToRepeat) {
+                    $delay = $this->retryDelayMs * 2 ** ($attempt - 1);
+                    usleep((int) (($delay + mt_rand() / mt_getrandmax() * $delay * 0.2) * 1000));
+                    continue;
+                }
+                if ($status === 429 || !$idempotencyKey) {
+                    throw $e;
+                }
+                throw new OutcomeUnknownException($method, $path, $idempotencyKey, $attempt, $e);
+            }
+        }
+    }
+
+    /** @return array{int, string} */
+    private static function curl(string $method, string $url, array $headers, ?string $body, int $timeoutMs): array
+    {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_CUSTOMREQUEST => $method,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT_MS => $timeoutMs,
+            CURLOPT_HTTPHEADER => array_map(static fn ($k, $v) => "$k: $v", array_keys($headers), $headers),
+        ] + ($body === null ? [] : [CURLOPT_POSTFIELDS => $body]));
+        $raw = curl_exec($ch);
+        if ($raw === false) {
+            throw new \RuntimeException('Network error: ' . curl_error($ch));
+        }
+        return [curl_getinfo($ch, CURLINFO_RESPONSE_CODE), $raw];
+    }
+}
