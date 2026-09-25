@@ -82,3 +82,17 @@ $ok = Nomba\Webhook::verify(
 ```bash
 composer install && composer test
 ```
+
+## Releasing
+
+Releases are automated with [release-please](https://github.com/googleapis/release-please). Write commit messages (or squash-merge PR titles) as [Conventional Commits](https://www.conventionalcommits.org):
+
+| Commit | Release |
+|---|---|
+| `fix: ...` | patch (1.0.0 → 1.0.1) |
+| `feat: ...` | minor (1.0.0 → 1.1.0) |
+| `feat!: ...` or a `BREAKING CHANGE:` footer | major (1.0.0 → 2.0.0) |
+| `docs:`, `chore:`, `test:`, `refactor:` | no release on their own |
+
+On each push to `main`, release-please keeps a release PR up to date. That PR carries the next version, the `CHANGELOG.md` entry and the `@version` in every source header. Merging it tags the release, and Packagist reads the version from the tag. Don't edit `CHANGELOG.md` or the `@version` tags by hand. When you add a source file, add it to `extra-files` in `release-please-config.json`; the test suite fails until you do.
+

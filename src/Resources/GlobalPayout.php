@@ -2,6 +2,22 @@
 
 declare(strict_types=1);
 
+/**
+ * Copyright (c) 2026 Nomba
+ *
+ * This source file is subject to the MIT license that is bundled with this
+ * source code in the LICENSE file.
+ *
+ * @package Nomba\SDK
+ * @author Nomba <support@nomba.com>
+ * @license MIT
+ * @version 1.0.0 x-release-please-version
+ * @link https://developer.nomba.com
+ * @since 1.0.0
+ * @category Nomba
+ * @copyright 2026 Nomba
+ */
+
 namespace Nomba\Resources;
 
 use Nomba\Nomba;
@@ -15,6 +31,8 @@ use Nomba\Util;
  * original, with idempotentReplay). The SDK generates a UUID when you omit it. After an OutcomeUnknownException,
  * retry with the exception's idempotencyKey; change anything about the payment and you must use a new key.
  * At most 128 characters.
+ *
+ * @see https://developer.nomba.com/docs/products/global-payout/introduction
  */
 final class GlobalPayout
 {

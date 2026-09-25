@@ -1,0 +1,112 @@
+{
+    "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+    "packages": {
+        ".": {
+            "release-type": "php",
+            "initial-version": "1.0.0",
+            "include-component-in-tag": false,
+            "extra-files": [
+                {
+                    "type": "generic",
+                    "path": "src/FileTokenStore.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/MemoryTokenStore.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/Nomba.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/NombaException.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/OutcomeUnknownException.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/Psr16TokenStore.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/Resources/Accounts.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/Resources/AirtimeData.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/Resources/Bills.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/Resources/Charge.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/Resources/Checkout.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/Resources/DirectDebits.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/Resources/GlobalCollections.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/Resources/GlobalPayout.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/Resources/Requery.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/Resources/Terminals.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/Resources/Transactions.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/Resources/Transfers.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/Resources/VirtualAccounts.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/Resources/Webhooks.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/SymfonyTokenLock.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/TokenLock.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/TokenStore.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/Util.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/Webhook.php"
+                }
+            ]
+        }
+    }
+}

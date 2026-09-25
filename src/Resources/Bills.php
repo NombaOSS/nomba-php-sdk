@@ -2,6 +2,22 @@
 
 declare(strict_types=1);
 
+/**
+ * Copyright (c) 2026 Nomba
+ *
+ * This source file is subject to the MIT license that is bundled with this
+ * source code in the LICENSE file.
+ *
+ * @package Nomba\SDK
+ * @author Nomba <support@nomba.com>
+ * @license MIT
+ * @version 1.0.0 x-release-please-version
+ * @link https://developer.nomba.com
+ * @since 1.0.0
+ * @category Nomba
+ * @copyright 2026 Nomba
+ */
+
 namespace Nomba\Resources;
 
 use Nomba\Nomba;
@@ -10,6 +26,8 @@ use Nomba\Util;
 /**
  * Bill payments, from the parent account. The spec lists no required request fields; the guides mark all of
  * them required, so the shapes follow the guides.
+ *
+ * @see https://developer.nomba.com/docs/products/bills
  */
 final class Bills
 {
