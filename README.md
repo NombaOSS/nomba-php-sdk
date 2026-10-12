@@ -32,7 +32,9 @@ foreach ($nomba->accounts->iterateParentTerminals() as $terminal) {
 }
 ```
 
-Resources: `accounts`, `virtualAccounts`, `checkout`, `charge`, `transfers`, `requery`, `directDebits`, `transactions`, `terminals`, `bills`, `airtimeData`, `globalCollections`, `globalPayout`, `webhooks`. Method names match the Node SDK. Mutating methods take an optional trailing `$idempotencyKey`. Where the Node SDK defaults the key to your reference (such as `merchantTxRef`), this SDK does too.
+Resources: `accounts`, `virtualAccounts`, `checkout`, `charge`, `transfers`, `requery`, `directDebits`, `transactions`, `terminals`, `billElectricity`, `billCable`, `billBetting`, `billData`, `electricity`, `cable`, `betting`, `airtime`, `data`, `globalCollections`, `globalPayout`, `webhooks`. The `bill*` resources are v1 lookups only (providers, plans, customer-id validation); `electricity`, `cable`, `betting`, `airtime` and `data` are the v2 payment endpoints, each with a `*FromSubAccount` variant. Method names match the Node SDK.
+
+Money-moving calls on `transfers`, `electricity`, `cable`, `betting`, `airtime` and `data` take an optional trailing `$options` array (`idempotencyKey`, `onSuccess`, `onPending`). A response whose body code means "still processing" (e.g. transfer code `201`, bill code `201`) is classified as pending: it throws `UnconfirmedOutcomeException` unless you pass `onPending`, instead of being returned as if it had succeeded. Where the Node SDK defaults the idempotency key to your reference (such as `merchantTxRef`), this SDK does too.
 
 Options (named arguments): `tokenStore`, `onStoreError`, `timeoutMs` (30000), `maxAttempts` (3), `retryDelayMs` (500), `transport`.
 

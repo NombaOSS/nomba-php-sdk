@@ -36,15 +36,23 @@
                 },
                 {
                     "type": "generic",
-                    "path": "src/Resources/AirtimeData.php"
-                },
-                {
-                    "type": "generic",
-                    "path": "src/Resources/Bills.php"
-                },
-                {
-                    "type": "generic",
                     "path": "src/Resources/V1/Accounts.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/Resources/V1/BillBetting.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/Resources/V1/BillCable.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/Resources/V1/BillData.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/Resources/V1/BillElectricity.php"
                 },
                 {
                     "type": "generic",
@@ -85,6 +93,26 @@
                 {
                     "type": "generic",
                     "path": "src/Resources/V1/Webhooks.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/Resources/V2/Airtime.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/Resources/V2/Betting.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/Resources/V2/Cable.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/Resources/V2/Data.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/Resources/V2/Electricity.php"
                 },
                 {
                     "type": "generic",
