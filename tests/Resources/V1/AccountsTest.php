@@ -15,7 +15,7 @@ final class AccountsTest extends TestCase
         $this->queue[] = self::ok(['accountId' => 'a']);
         $this->assertSame(['accountId' => 'a'], $this->nomba->accounts->getParentAccount());
         $this->assertSame(['GET', 'https://api.nomba.com/v1/accounts/parent'], [$this->api()['method'], $this->api()['url']]);
-        $this->assertSame(['accountId' => 'acc-1', 'Authorization' => 'Bearer at1'], $this->api()['headers']);
+        $this->assertSame(['accountId' => 'acc-1', 'Authorization' => 'Bearer at1'], self::withoutSdkVersionHeader($this->api()['headers']));
     }
 
     public function testGetParentBalance(): void

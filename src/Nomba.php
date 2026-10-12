@@ -54,6 +54,10 @@ final class Nomba
         'sandbox' => 'https://sandbox.nomba.com',
     ];
 
+    // Sent as X-Nomba-Php-Sdk-Version on every request, mirroring nomba-node-sdk's build-time SDK_VERSION
+    // header. Bumped by release-please alongside the @version docblock tag above.
+    private const SDK_VERSION = '1.0.0'; // x-release-please-version
+
     // Docs: refresh the access_token at least 5 minutes before it expires.
     private const REFRESH_MARGIN_S = 300;
     // A failed store->set() is retried this many times (100ms, 200ms apart) before giving up on the shared copy.
@@ -368,7 +372,7 @@ final class Nomba
             $body === [] => '{}',
             default => json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES),
         };
-        $headers = ['accountId' => $this->accountId];
+        $headers = ['accountId' => $this->accountId, 'X-Nomba-Php-Sdk-Version' => self::SDK_VERSION];
         if ($payload !== null) {
             $headers['Content-Type'] = 'application/json';
         }

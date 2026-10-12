@@ -95,6 +95,13 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
         ];
     }
 
+    /** Every request's headers minus the version header, so tests don't hardcode it against release bumps. */
+    protected static function withoutSdkVersionHeader(array $headers): array
+    {
+        unset($headers['X-Nomba-Php-Sdk-Version']);
+        return $headers;
+    }
+
     protected static function network(): \RuntimeException
     {
         return new \RuntimeException('Network error: connection reset');

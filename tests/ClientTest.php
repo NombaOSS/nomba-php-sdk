@@ -20,7 +20,7 @@ final class ClientTest extends TestCase
         $this->assertSame('at1', $this->nomba->issueToken()['access_token']);
         $call = $this->calls[0];
         $this->assertSame(['POST', 'https://api.nomba.com/v1/auth/token/issue'], [$call['method'], $call['url']]);
-        $this->assertSame(['accountId' => 'acc-1', 'Content-Type' => 'application/json'], $call['headers']);
+        $this->assertSame(['accountId' => 'acc-1', 'Content-Type' => 'application/json'], self::withoutSdkVersionHeader($call['headers']));
         $this->assertSame(['grant_type' => 'client_credentials', 'client_id' => 'cid', 'client_secret' => 'secret'], $call['body']);
     }
 
@@ -37,7 +37,7 @@ final class ClientTest extends TestCase
         $this->nomba->request('GET', '/v1/a');
         $this->nomba->request('GET', '/v1/b');
         $this->assertCount(3, $this->calls);
-        $this->assertSame(['accountId' => 'acc-1', 'Authorization' => 'Bearer at1'], $this->calls[1]['headers']);
+        $this->assertSame(['accountId' => 'acc-1', 'Authorization' => 'Bearer at1'], self::withoutSdkVersionHeader($this->calls[1]['headers']));
         $this->assertNull($this->calls[1]['raw']);
     }
 
@@ -48,7 +48,7 @@ final class ClientTest extends TestCase
         $this->nomba->request('GET', '/v1/a');
         $refresh = $this->calls[1];
         $this->assertSame('https://api.nomba.com/v1/auth/token/refresh', $refresh['url']);
-        $this->assertSame(['accountId' => 'acc-1', 'Content-Type' => 'application/json', 'Authorization' => 'Bearer at1'], $refresh['headers']);
+        $this->assertSame(['accountId' => 'acc-1', 'Content-Type' => 'application/json', 'Authorization' => 'Bearer at1'], self::withoutSdkVersionHeader($refresh['headers']));
         $this->assertSame(['grant_type' => 'refresh_token', 'refresh_token' => 'rt1'], $refresh['body']);
         $this->assertSame('Bearer at2', $this->calls[2]['headers']['Authorization']);
     }

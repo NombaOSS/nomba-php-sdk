@@ -20,7 +20,7 @@ final class VirtualAccountsTest extends TestCase
         $this->assertSame($created, $this->nomba->virtualAccounts->create($body));
         $call = $this->api();
         $this->assertSame(['https://api.nomba.com/v1/accounts/virtual', 'POST', $body], [$call['url'], $call['method'], $call['body']]);
-        $this->assertSame(['accountId', 'Content-Type', 'Authorization', 'X-Idempotent-key'], array_keys($call['headers']));
+        $this->assertSame(['accountId', 'Content-Type', 'Authorization', 'X-Idempotent-key'], array_keys(self::withoutSdkVersionHeader($call['headers'])));
     }
 
     public function testCreateForSubAccount(): void
