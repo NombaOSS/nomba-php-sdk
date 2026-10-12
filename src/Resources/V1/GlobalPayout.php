@@ -18,7 +18,7 @@ declare(strict_types=1);
  * @copyright 2026 Nomba
  */
 
-namespace Nomba\Resources;
+namespace Nomba\Resources\V1;
 
 use Nomba\Nomba;
 use Nomba\Util;

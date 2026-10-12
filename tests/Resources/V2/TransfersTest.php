@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Nomba\Tests\Resources;
+namespace Nomba\Tests\Resources\V2;
 
 use Nomba\NombaException;
 use Nomba\UnconfirmedOutcomeException;

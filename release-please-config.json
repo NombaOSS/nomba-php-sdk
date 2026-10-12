@@ -36,10 +36,6 @@
                 },
                 {
                     "type": "generic",
-                    "path": "src/Resources/Accounts.php"
-                },
-                {
-                    "type": "generic",
                     "path": "src/Resources/AirtimeData.php"
                 },
                 {
@@ -48,47 +44,51 @@
                 },
                 {
                     "type": "generic",
-                    "path": "src/Resources/Charge.php"
+                    "path": "src/Resources/V1/Accounts.php"
                 },
                 {
                     "type": "generic",
-                    "path": "src/Resources/Checkout.php"
+                    "path": "src/Resources/V1/Charge.php"
                 },
                 {
                     "type": "generic",
-                    "path": "src/Resources/DirectDebits.php"
+                    "path": "src/Resources/V1/Checkout.php"
                 },
                 {
                     "type": "generic",
-                    "path": "src/Resources/GlobalCollections.php"
+                    "path": "src/Resources/V1/DirectDebits.php"
                 },
                 {
                     "type": "generic",
-                    "path": "src/Resources/GlobalPayout.php"
+                    "path": "src/Resources/V1/GlobalCollections.php"
                 },
                 {
                     "type": "generic",
-                    "path": "src/Resources/Requery.php"
+                    "path": "src/Resources/V1/GlobalPayout.php"
                 },
                 {
                     "type": "generic",
-                    "path": "src/Resources/Terminals.php"
+                    "path": "src/Resources/V1/Requery.php"
                 },
                 {
                     "type": "generic",
-                    "path": "src/Resources/Transactions.php"
+                    "path": "src/Resources/V1/Terminals.php"
                 },
                 {
                     "type": "generic",
-                    "path": "src/Resources/Transfers.php"
+                    "path": "src/Resources/V1/Transactions.php"
                 },
                 {
                     "type": "generic",
-                    "path": "src/Resources/VirtualAccounts.php"
+                    "path": "src/Resources/V1/VirtualAccounts.php"
                 },
                 {
                     "type": "generic",
-                    "path": "src/Resources/Webhooks.php"
+                    "path": "src/Resources/V1/Webhooks.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/Resources/V2/Transfers.php"
                 },
                 {
                     "type": "generic",

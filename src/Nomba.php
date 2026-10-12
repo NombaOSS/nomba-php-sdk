@@ -20,20 +20,20 @@ declare(strict_types=1);
 
 namespace Nomba;
 
-use Nomba\Resources\Accounts;
-use Nomba\Resources\VirtualAccounts;
-use Nomba\Resources\Checkout;
-use Nomba\Resources\Charge;
-use Nomba\Resources\Transfers;
-use Nomba\Resources\Requery;
-use Nomba\Resources\DirectDebits;
-use Nomba\Resources\Transactions;
-use Nomba\Resources\Terminals;
+use Nomba\Resources\V1\Accounts;
+use Nomba\Resources\V1\VirtualAccounts;
+use Nomba\Resources\V1\Checkout;
+use Nomba\Resources\V1\Charge;
+use Nomba\Resources\V2\Transfers;
+use Nomba\Resources\V1\Requery;
+use Nomba\Resources\V1\DirectDebits;
+use Nomba\Resources\V1\Transactions;
+use Nomba\Resources\V1\Terminals;
 use Nomba\Resources\Bills;
 use Nomba\Resources\AirtimeData;
-use Nomba\Resources\GlobalCollections;
-use Nomba\Resources\GlobalPayout;
-use Nomba\Resources\Webhooks;
+use Nomba\Resources\V1\GlobalCollections;
+use Nomba\Resources\V1\GlobalPayout;
+use Nomba\Resources\V1\Webhooks;
 
 /**
  * Nomba API client. Mirrors nomba-node-sdk's Nomba class.

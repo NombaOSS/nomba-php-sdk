@@ -15,7 +15,12 @@ final class ReleaseConfigTest extends \PHPUnit\Framework\TestCase
     /** @return list<string> source files, relative to the package root */
     private static function sources(): array
     {
-        $files = array_merge(glob(self::root() . '/src/*.php'), glob(self::root() . '/src/Resources/*.php'));
+        $files = array_merge(
+            glob(self::root() . '/src/*.php'),
+            glob(self::root() . '/src/Resources/*.php'),
+            glob(self::root() . '/src/Resources/V1/*.php'),
+            glob(self::root() . '/src/Resources/V2/*.php'),
+        );
         sort($files);
         return array_map(fn ($f) => substr($f, strlen(self::root()) + 1), $files);
     }
