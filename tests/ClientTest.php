@@ -6,6 +6,7 @@ namespace Nomba\Tests;
 
 use Nomba\MemoryTokenStore;
 use Nomba\NombaException;
+use Nomba\TokenException;
 use Nomba\TokenLock;
 use Nomba\TokenStore;
 
@@ -97,12 +98,14 @@ final class ClientTest extends TestCase
         $this->client(['environment' => 'live']);
     }
 
-    public function testA200WithANon00CodeThrowsNombaException(): void
+    public function testA200WithANon00CodeThrowsTokenExceptionWrappingNombaException(): void
     {
         $this->queue = [[200, '{"code":"01","description":"Invalid credentials","data":null}']];
         $e = self::thrown(fn () => $this->nomba->issueToken());
-        $this->assertInstanceOf(NombaException::class, $e);
-        $this->assertSame([200, '01', 'Invalid credentials'], [$e->status, $e->nombaCode, $e->description]);
+        $this->assertInstanceOf(TokenException::class, $e);
+        $inner = $e->getPrevious();
+        $this->assertInstanceOf(NombaException::class, $inner);
+        $this->assertSame([200, '01', 'Invalid credentials'], [$inner->status, $inner->nombaCode, $inner->description]);
     }
 
     public function testANonJsonErrorResponseThrowsWithTheHttpStatus(): void
@@ -110,8 +113,10 @@ final class ClientTest extends TestCase
         // Node reports the HTTP status text ("Bad Gateway"); the curl transport has none, so it says "HTTP 502".
         $this->queue = [[502, '<html>bad gateway</html>']];
         $e = self::thrown(fn () => $this->nomba->issueToken());
-        $this->assertInstanceOf(NombaException::class, $e);
-        $this->assertSame([502, '502', 'HTTP 502'], [$e->status, $e->nombaCode, $e->description]);
+        $this->assertInstanceOf(TokenException::class, $e);
+        $inner = $e->getPrevious();
+        $this->assertInstanceOf(NombaException::class, $inner);
+        $this->assertSame([502, '502', 'HTTP 502'], [$inner->status, $inner->nombaCode, $inner->description]);
     }
 
     public function testUsesACustomTokenStoreForGetSetAndClear(): void

@@ -24,6 +24,10 @@
                 },
                 {
                     "type": "generic",
+                    "path": "src/Outcome.php"
+                },
+                {
+                    "type": "generic",
                     "path": "src/OutcomeUnknownException.php"
                 },
                 {
@@ -92,11 +96,19 @@
                 },
                 {
                     "type": "generic",
+                    "path": "src/TokenException.php"
+                },
+                {
+                    "type": "generic",
                     "path": "src/TokenLock.php"
                 },
                 {
                     "type": "generic",
                     "path": "src/TokenStore.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/UnconfirmedOutcomeException.php"
                 },
                 {
                     "type": "generic",

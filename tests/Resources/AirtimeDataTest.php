@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Nomba\Tests\Resources;
 
 use Nomba\NombaException;
-use Nomba\OutcomeUnknownException;
+use Nomba\UnconfirmedOutcomeException;
 use Nomba\Tests\TestCase;
 
 final class AirtimeDataTest extends TestCase
@@ -25,10 +25,18 @@ final class AirtimeDataTest extends TestCase
         $this->assertSame(['https://api.nomba.com/v1/bill/topup', 'POST', 'tx-1', self::AIRTIME], [$call['url'], $call['method'], $call['key'], $call['body']]);
     }
 
-    public function testBuyAirtimeTreatsThe202ProcessingResponseAsSuccess(): void
+    public function testBuyAirtimeTreatsThe202ProcessingResponseAsPending(): void
     {
         $this->queue[] = self::ok(['status' => 'Processing...', 'amount' => '50'], '202');
-        $this->assertSame('Processing...', $this->nomba->airtimeData->buyAirtime(self::AIRTIME)['status']);
+        $e = self::thrown(fn () => $this->nomba->airtimeData->buyAirtime(self::AIRTIME));
+        $this->assertInstanceOf(UnconfirmedOutcomeException::class, $e);
+    }
+
+    public function testBuyAirtimeRunsOnPendingForA202InsteadOfThrowing(): void
+    {
+        $this->queue[] = self::ok(['status' => 'Processing...', 'amount' => '50'], '202');
+        $result = $this->nomba->airtimeData->buyAirtime(self::AIRTIME, ['onPending' => fn ($data) => $data]);
+        $this->assertSame('Processing...', $result['status']);
     }
 
     public function testBuyDataPostsTheProductId(): void

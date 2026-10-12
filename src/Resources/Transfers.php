@@ -39,6 +39,7 @@ final class Transfers
     // guide says to treat it as pending and wait for the webhook, never to re-send with a new merchantTxRef.
     // The guide's 200 examples for bank transfers show code "200" rather than "00".
     private const OK_CODES = ['00', '200', '201'];
+    private const PENDING_CODES = ['201'];
 
     public function __construct(private readonly Nomba $client)
     {
@@ -66,39 +67,51 @@ final class Transfers
      *
      * @param array{amount: int|float, accountNumber: string, accountName: string, bankCode: string, merchantTxRef: string, senderName?: string, narration?: string} $params
      *        merchantTxRef is unique per transfer, and reused (never regenerated) when retrying a pending one.
+     * @param array{idempotencyKey?: string, onSuccess?: callable, onPending?: callable} $options
+     *        onPending runs instead of throwing UnconfirmedOutcomeException when code "201" (processing) comes back.
      */
-    public function bankTransfer(array $params, ?string $idempotencyKey = null): ?array
+    public function bankTransfer(array $params, array $options = []): mixed
     {
-        return $this->send('/v2/transfers/bank', $params, $idempotencyKey);
+        return $this->send('/v2/transfers/bank', $params, $options);
     }
 
     /** POST /v2/transfers/bank/{subAccountId}. You must ask Nomba to profile you for sub account transfers. */
-    public function bankTransferFromSubAccount(string $subAccountId, array $params, ?string $idempotencyKey = null): ?array
+    public function bankTransferFromSubAccount(string $subAccountId, array $params, array $options = []): mixed
     {
-        return $this->send('/v2/transfers/bank/' . Util::pathId($subAccountId), $params, $idempotencyKey);
+        return $this->send('/v2/transfers/bank/' . Util::pathId($subAccountId), $params, $options);
     }
 
     /**
      * POST /v2/transfers/wallet, from the parent account to another Nomba account.
      *
      * @param array{amount: int|float, receiverAccountId: string, merchantTxRef: string, senderName?: string, narration?: string} $params
+     * @param array{idempotencyKey?: string, onSuccess?: callable, onPending?: callable} $options
      */
-    public function walletTransfer(array $params, ?string $idempotencyKey = null): ?array
+    public function walletTransfer(array $params, array $options = []): mixed
     {
-        return $this->send('/v2/transfers/wallet', $params, $idempotencyKey);
+        return $this->send('/v2/transfers/wallet', $params, $options);
     }
 
     /** POST /v2/transfers/wallet/{subAccountId} */
-    public function walletTransferFromSubAccount(string $subAccountId, array $params, ?string $idempotencyKey = null): ?array
+    public function walletTransferFromSubAccount(string $subAccountId, array $params, array $options = []): mixed
     {
-        return $this->send('/v2/transfers/wallet/' . Util::pathId($subAccountId), $params, $idempotencyKey);
+        return $this->send('/v2/transfers/wallet/' . Util::pathId($subAccountId), $params, $options);
     }
 
     // The docs call merchantTxRef an idempotency key too, and it is stable across your own retries, so it is
     // the default X-Idempotent-key.
     // ponytail: unverified against the sandbox (accepted format and length); if the header rejects it, change only this.
-    private function send(string $path, array $params, ?string $idempotencyKey): ?array
+    private function send(string $path, array $params, array $options): mixed
     {
-        return $this->client->request('POST', $path, body: $params, okCodes: self::OK_CODES, idempotencyKey: $idempotencyKey ?? $params['merchantTxRef'] ?? null);
+        return $this->client->request(
+            'POST',
+            $path,
+            body: $params,
+            okCodes: self::OK_CODES,
+            idempotencyKey: $options['idempotencyKey'] ?? $params['merchantTxRef'] ?? null,
+            pendingCodes: self::PENDING_CODES,
+            onSuccess: $options['onSuccess'] ?? null,
+            onPending: $options['onPending'] ?? null,
+        );
     }
 }

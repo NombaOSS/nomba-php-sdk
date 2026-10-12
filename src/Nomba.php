@@ -184,6 +184,9 @@ final class Nomba
         string|int|null $idempotencyKey = null,
         string $codeField = 'code',
         string $descriptionField = 'description',
+        array $pendingCodes = [],
+        ?callable $onSuccess = null,
+        ?callable $onPending = null,
     ): mixed {
         // Resources default the key to a caller's reference, which may be numeric (e.g. merchantReference).
         $idempotencyKey = $idempotencyKey === null ? null : (string) $idempotencyKey;
@@ -197,7 +200,8 @@ final class Nomba
         if ($key !== null) {
             Util::assertKey($key);
         }
-        $args = compact('body', 'okCodes', 'codeField', 'descriptionField') + ['idempotencyKey' => $key];
+        $args = compact('body', 'okCodes', 'codeField', 'descriptionField', 'pendingCodes', 'onSuccess', 'onPending')
+            + ['idempotencyKey' => $key];
         $token = $this->accessToken();
         try {
             return $this->send($method, $url, ...['bearer' => $token] + $args);
@@ -218,21 +222,32 @@ final class Nomba
 
     private function issue(): array
     {
-        return $this->save($this->send('POST', '/v1/auth/token/issue', body: [
-            'grant_type' => 'client_credentials',
-            'client_id' => $this->clientId,
-            'client_secret' => $this->clientSecret,
-        ]));
+        try {
+            return $this->save($this->send('POST', '/v1/auth/token/issue', body: [
+                'grant_type' => 'client_credentials',
+                'client_id' => $this->clientId,
+                'client_secret' => $this->clientSecret,
+            ]));
+        } catch (\Throwable $e) {
+            throw new TokenException('issue', $e);
+        }
     }
 
     private function refresh(array $t): array
     {
-        return $this->save($this->send(
-            'POST',
-            '/v1/auth/token/refresh',
-            body: ['grant_type' => 'refresh_token', 'refresh_token' => $t['refresh_token']],
-            bearer: $t['access_token'],
-        ));
+        try {
+            return $this->save($this->send(
+                'POST',
+                '/v1/auth/token/refresh',
+                body: ['grant_type' => 'refresh_token', 'refresh_token' => $t['refresh_token']],
+                bearer: $t['access_token'],
+            ));
+        } catch (NombaException $e) {
+            // accessToken() inspects the status to decide whether to fall back to a re-issue; let it through as-is.
+            throw $e;
+        } catch (\Throwable $e) {
+            throw new TokenException('refresh', $e);
+        }
     }
 
     private function save(array $token): array
@@ -322,6 +337,9 @@ final class Nomba
         ?string $idempotencyKey = null,
         string $codeField = 'code',
         string $descriptionField = 'description',
+        array $pendingCodes = [],
+        ?callable $onSuccess = null,
+        ?callable $onPending = null,
     ): mixed {
         // An empty PHP array is sent as {}, since every body here is an object.
         $payload = match (true) {
@@ -361,7 +379,14 @@ final class Nomba
                         is_string($description) ? $description : "HTTP $status",
                     );
                 }
-                return $json['data'] ?? null;
+                $data = $json['data'] ?? null;
+                if ($pendingCodes === []) {
+                    return $data;
+                }
+                return Outcome::settle($method, $path, $code, $data, $pendingCodes, $onSuccess, $onPending, $idempotencyKey);
+            } catch (UnconfirmedOutcomeException $e) {
+                // A final, readable answer was classified as pending: not a transport failure, don't retry it.
+                throw $e;
             } catch (\Exception $e) {
                 $status = $e instanceof NombaException ? $e->status : null;
                 // 409 is "same key still being processed" (retry) or a real key conflict (definite): only the message tells them apart.

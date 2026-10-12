@@ -46,14 +46,25 @@ final class AirtimeData
 
     /**
      * POST /v1/bill/topup. The guide's example answers code "202" ("Processing...") for a purchase that is
-     * still in flight, so that is not treated as an error.
+     * still in flight: treated as pending, not a success, per Outcome::settle.
      *
      * @param array{amount: int|float, phoneNumber: string, network: string, merchantTxRef: string, senderName?: string} $params
      *        phoneNumber is 11 to 13 characters; merchantTxRef is unique per purchase and the default idempotency key.
+     * @param array{idempotencyKey?: string, onSuccess?: callable, onPending?: callable} $options
+     *        onPending runs instead of throwing UnconfirmedOutcomeException when code "202" (processing) comes back.
      */
-    public function buyAirtime(array $params, ?string $idempotencyKey = null): ?array
+    public function buyAirtime(array $params, array $options = []): mixed
     {
-        return $this->client->request('POST', '/v1/bill/topup', body: $params, okCodes: ['00', '202'], idempotencyKey: $idempotencyKey ?? $params['merchantTxRef'] ?? null);
+        return $this->client->request(
+            'POST',
+            '/v1/bill/topup',
+            body: $params,
+            okCodes: ['00', '202'],
+            idempotencyKey: $options['idempotencyKey'] ?? $params['merchantTxRef'] ?? null,
+            pendingCodes: ['202'],
+            onSuccess: $options['onSuccess'] ?? null,
+            onPending: $options['onPending'] ?? null,
+        );
     }
 
     /**

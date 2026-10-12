@@ -134,7 +134,7 @@ final class IdempotencyTest extends TestCase
     public function testAuthCallsHaveNoKeyAndAreOnlyRetriedOn429(): void
     {
         $this->queue = [self::failed(500)];
-        $this->assertSame(500, self::thrown(fn () => $this->nomba->issueToken())->status);
+        $this->assertSame(500, self::thrown(fn () => $this->nomba->issueToken())->getPrevious()->status);
         $this->assertCount(1, $this->calls);
         $this->assertNull($this->calls[0]['key']);
         $this->calls = [];
@@ -147,7 +147,7 @@ final class IdempotencyTest extends TestCase
     {
         $t = $this->nomba->transfers;
         $t->bankTransfer(self::TRANSFER);
-        $t->bankTransfer(['merchantTxRef' => 'tx-2'] + self::TRANSFER, 'override');
+        $t->bankTransfer(['merchantTxRef' => 'tx-2'] + self::TRANSFER, ['idempotencyKey' => 'override']);
         $t->walletTransfer(['amount' => 1, 'receiverAccountId' => 'r', 'merchantTxRef' => 'tx-3']);
         $t->bankTransferFromSubAccount('sub-1', ['merchantTxRef' => 'tx-4'] + self::TRANSFER);
         $this->assertSame(['tx-1', 'override', 'tx-3', 'tx-4'], $this->keys());
@@ -198,7 +198,7 @@ final class IdempotencyTest extends TestCase
 
     public function testAnExplicitNullKeyOnATransferKeepsTheMerchantTxRefDefault(): void
     {
-        $this->nomba->transfers->walletTransfer(['amount' => 1, 'receiverAccountId' => 'r', 'merchantTxRef' => 'tx-7'], null);
+        $this->nomba->transfers->walletTransfer(['amount' => 1, 'receiverAccountId' => 'r', 'merchantTxRef' => 'tx-7'], ['idempotencyKey' => null]);
         $this->assertSame(['tx-7'], $this->keys());
     }
 

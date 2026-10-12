@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Nomba\Tests\Resources;
 
 use Nomba\NombaException;
-use Nomba\OutcomeUnknownException;
+use Nomba\UnconfirmedOutcomeException;
 use Nomba\Tests\TestCase;
 
 final class TransfersTest extends TestCase
@@ -46,10 +46,19 @@ final class TransfersTest extends TestCase
         ], array_column($this->apiCalls(), 'url'));
     }
 
-    public function testA201ProcessingResponseIsReturnedAsPending(): void
+    public function testA201ProcessingResponseThrowsUnconfirmedByDefault(): void
     {
         $this->queue[] = [201, '{"code":"201","description":"PROCESSING","message":"Unable to process response, please rely on web hook","status":false,"data":{"status":"PENDING_BILLING"}}'];
-        $this->assertSame(['status' => 'PENDING_BILLING'], $this->nomba->transfers->bankTransfer(self::BANK));
+        $e = self::thrown(fn () => $this->nomba->transfers->bankTransfer(self::BANK));
+        $this->assertInstanceOf(UnconfirmedOutcomeException::class, $e);
+        $this->assertSame('201', $e->nombaCode);
+    }
+
+    public function testA201ProcessingResponseRunsOnPendingInsteadOfThrowing(): void
+    {
+        $this->queue[] = [201, '{"code":"201","description":"PROCESSING","data":{"status":"PENDING_BILLING"}}'];
+        $result = $this->nomba->transfers->bankTransfer(self::BANK, ['onPending' => fn ($data) => $data]);
+        $this->assertSame(['status' => 'PENDING_BILLING'], $result);
     }
 
     public function testARefundedTransferIsReturned(): void
@@ -97,10 +106,11 @@ final class TransfersTest extends TestCase
     public function testEveryTransferMethodTreats201AsPending(): void
     {
         array_push($this->queue, self::processing(), self::processing(), self::processing());
+        $onPending = ['onPending' => fn ($data) => $data];
         $results = [
-            $this->nomba->transfers->bankTransferFromSubAccount('sub-1', self::BANK),
-            $this->nomba->transfers->walletTransfer(self::WALLET),
-            $this->nomba->transfers->walletTransferFromSubAccount('sub-1', self::WALLET),
+            $this->nomba->transfers->bankTransferFromSubAccount('sub-1', self::BANK, $onPending),
+            $this->nomba->transfers->walletTransfer(self::WALLET, $onPending),
+            $this->nomba->transfers->walletTransferFromSubAccount('sub-1', self::WALLET, $onPending),
         ];
         $this->assertSame(array_fill(0, 3, ['status' => 'PENDING_BILLING']), $results);
     }
