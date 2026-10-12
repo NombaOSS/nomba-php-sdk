@@ -8,7 +8,67 @@
             "extra-files": [
                 {
                     "type": "generic",
+                    "path": "src/Accounts/V1/Accounts.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/AirtimeData/V1/BillData.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/AirtimeData/V2/Airtime.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/AirtimeData/V2/Data.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/Bills/V1/BillBetting.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/Bills/V1/BillCable.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/Bills/V1/BillElectricity.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/Bills/V2/Betting.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/Bills/V2/Cable.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/Bills/V2/Electricity.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/Charge/V1/Charge.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/Checkout/V1/Checkout.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/DirectDebits/V1/DirectDebits.php"
+                },
+                {
+                    "type": "generic",
                     "path": "src/FileTokenStore.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/GlobalCollections/V1/GlobalCollections.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/GlobalPayout/V1/GlobalPayout.php"
                 },
                 {
                     "type": "generic",
@@ -36,91 +96,15 @@
                 },
                 {
                     "type": "generic",
-                    "path": "src/Resources/V1/Accounts.php"
-                },
-                {
-                    "type": "generic",
-                    "path": "src/Resources/V1/BillBetting.php"
-                },
-                {
-                    "type": "generic",
-                    "path": "src/Resources/V1/BillCable.php"
-                },
-                {
-                    "type": "generic",
-                    "path": "src/Resources/V1/BillData.php"
-                },
-                {
-                    "type": "generic",
-                    "path": "src/Resources/V1/BillElectricity.php"
-                },
-                {
-                    "type": "generic",
-                    "path": "src/Resources/V1/Charge.php"
-                },
-                {
-                    "type": "generic",
-                    "path": "src/Resources/V1/Checkout.php"
-                },
-                {
-                    "type": "generic",
-                    "path": "src/Resources/V1/DirectDebits.php"
-                },
-                {
-                    "type": "generic",
-                    "path": "src/Resources/V1/GlobalCollections.php"
-                },
-                {
-                    "type": "generic",
-                    "path": "src/Resources/V1/GlobalPayout.php"
-                },
-                {
-                    "type": "generic",
-                    "path": "src/Resources/V1/Requery.php"
-                },
-                {
-                    "type": "generic",
-                    "path": "src/Resources/V1/Terminals.php"
-                },
-                {
-                    "type": "generic",
-                    "path": "src/Resources/V1/Transactions.php"
-                },
-                {
-                    "type": "generic",
-                    "path": "src/Resources/V1/VirtualAccounts.php"
-                },
-                {
-                    "type": "generic",
-                    "path": "src/Resources/V1/Webhooks.php"
-                },
-                {
-                    "type": "generic",
-                    "path": "src/Resources/V2/Airtime.php"
-                },
-                {
-                    "type": "generic",
-                    "path": "src/Resources/V2/Betting.php"
-                },
-                {
-                    "type": "generic",
-                    "path": "src/Resources/V2/Cable.php"
-                },
-                {
-                    "type": "generic",
-                    "path": "src/Resources/V2/Data.php"
-                },
-                {
-                    "type": "generic",
-                    "path": "src/Resources/V2/Electricity.php"
-                },
-                {
-                    "type": "generic",
-                    "path": "src/Resources/V2/Transfers.php"
+                    "path": "src/Requery/V1/Requery.php"
                 },
                 {
                     "type": "generic",
                     "path": "src/SymfonyTokenLock.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/Terminals/V1/Terminals.php"
                 },
                 {
                     "type": "generic",
@@ -136,6 +120,14 @@
                 },
                 {
                     "type": "generic",
+                    "path": "src/Transactions/V1/Transactions.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/Transfers/V2/Transfers.php"
+                },
+                {
+                    "type": "generic",
                     "path": "src/UnconfirmedOutcomeException.php"
                 },
                 {
@@ -144,7 +136,15 @@
                 },
                 {
                     "type": "generic",
+                    "path": "src/VirtualAccounts/V1/VirtualAccounts.php"
+                },
+                {
+                    "type": "generic",
                     "path": "src/Webhook.php"
+                },
+                {
+                    "type": "generic",
+                    "path": "src/Webhooks/V1/Webhooks.php"
                 }
             ]
         }

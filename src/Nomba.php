@@ -20,27 +20,27 @@ declare(strict_types=1);
 
 namespace Nomba;
 
-use Nomba\Resources\V1\Accounts;
-use Nomba\Resources\V1\VirtualAccounts;
-use Nomba\Resources\V1\Checkout;
-use Nomba\Resources\V1\Charge;
-use Nomba\Resources\V2\Transfers;
-use Nomba\Resources\V1\Requery;
-use Nomba\Resources\V1\DirectDebits;
-use Nomba\Resources\V1\Transactions;
-use Nomba\Resources\V1\Terminals;
-use Nomba\Resources\V1\BillElectricity;
-use Nomba\Resources\V1\BillCable;
-use Nomba\Resources\V1\BillBetting;
-use Nomba\Resources\V1\BillData;
-use Nomba\Resources\V2\Electricity;
-use Nomba\Resources\V2\Cable;
-use Nomba\Resources\V2\Betting;
-use Nomba\Resources\V2\Airtime;
-use Nomba\Resources\V2\Data;
-use Nomba\Resources\V1\GlobalCollections;
-use Nomba\Resources\V1\GlobalPayout;
-use Nomba\Resources\V1\Webhooks;
+use Nomba\Accounts\V1\Accounts;
+use Nomba\VirtualAccounts\V1\VirtualAccounts;
+use Nomba\Checkout\V1\Checkout;
+use Nomba\Charge\V1\Charge;
+use Nomba\Transfers\V2\Transfers;
+use Nomba\Requery\V1\Requery;
+use Nomba\DirectDebits\V1\DirectDebits;
+use Nomba\Transactions\V1\Transactions;
+use Nomba\Terminals\V1\Terminals;
+use Nomba\Bills\V1\BillElectricity;
+use Nomba\Bills\V1\BillCable;
+use Nomba\Bills\V1\BillBetting;
+use Nomba\AirtimeData\V1\BillData;
+use Nomba\Bills\V2\Electricity;
+use Nomba\Bills\V2\Cable;
+use Nomba\Bills\V2\Betting;
+use Nomba\AirtimeData\V2\Airtime;
+use Nomba\AirtimeData\V2\Data;
+use Nomba\GlobalCollections\V1\GlobalCollections;
+use Nomba\GlobalPayout\V1\GlobalPayout;
+use Nomba\Webhooks\V1\Webhooks;
 
 /**
  * Nomba API client. Mirrors nomba-node-sdk's Nomba class.

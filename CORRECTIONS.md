@@ -28,7 +28,7 @@ listing) and `/v2/bill/cabletv` (v2 payment).
 
 **Date Verified**: 2026-10-12 (carried over from the Node SDK's already-tested implementation)
 
-**SDK Handling**: `Nomba\Resources\V1\BillCable::lookupCustomer` calls `/v1/bill/cable/lookup`, matching
+**SDK Handling**: `Nomba\Bills\V1\BillCable::lookupCustomer` calls `/v1/bill/cable/lookup`, matching
 nomba-node-sdk.
 
 ---
@@ -44,7 +44,7 @@ nomba-node-sdk.
 **Actual Behavior**: nomba-node-sdk's sandbox testing (2026-09-29) returned code `"200"` with status
 `"SUCCESS"`.
 
-**SDK Handling**: `Nomba\Resources\V2\{Electricity,Cable,Betting,Airtime,Data}` accept both `"00"` and `"200"`
+**SDK Handling**: `Nomba\Bills\V2\{Electricity,Cable,Betting}` and `Nomba\AirtimeData\V2\{Airtime,Data}` accept both `"00"` and `"200"`
 as success codes, and `"201"` is classified as pending via `Outcome::settle`, matching nomba-node-sdk's
 `OutcomeTable`.
 
