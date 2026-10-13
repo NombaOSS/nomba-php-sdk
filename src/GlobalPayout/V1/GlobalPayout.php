@@ -20,6 +20,7 @@ declare(strict_types=1);
 
 namespace Nomba\GlobalPayout\V1;
 
+use Nomba\IdempotencyKeyAbsentException;
 use Nomba\Nomba;
 use Nomba\NombaException;
 use Nomba\OutcomeUnknownException;
@@ -30,9 +31,10 @@ use Nomba\Util;
  * only `code` matters, which is what the client checks.
  *
  * Authorize calls send idempotencyKey in the body, where the API dedupes on it (same key and body replays the
- * original, with idempotentReplay). The SDK generates a UUID when you omit it. After an OutcomeUnknownException,
- * retry with the exception's idempotencyKey; change anything about the payment and you must use a new key.
- * At most 128 characters.
+ * original, with idempotentReplay). You must supply it yourself — the SDK never generates one, to avoid a
+ * retried call double-paying under a fresh random key. After an OutcomeUnknownException, retry with the
+ * exception's idempotencyKey; change anything about the payment and you must use a new key. At most 128
+ * characters.
  *
  * @see https://developer.nomba.com/docs/products/global-payout/introduction
  */
@@ -137,7 +139,9 @@ final class GlobalPayout
      * on the payment method and corridor; see paymentMethods.
      *
      * @param array{idempotencyKey?: string, amount: int|float, sourceCurrency: string, destinationCurrency: string, receiverName: string, sourceCountryIsoCode: string, destinationCountryIsoCode: string, paymentMethod: string, accountType: 'INDIVIDUAL'|'CORPORATE', accountNumber?: string, institutionCode?: string, institutionName?: string, bankAccountType?: 'CHECKING'|'SAVINGS', purposeOfPayment?: string, narration?: string, lockedExchangeRateId?: string, bankAddress?: string, bankCity?: string, bankState?: string, bankZipCode?: string, beneficiary?: array} $params
+     *        Must include idempotencyKey (or pass it as $idempotencyKey) — the SDK never generates one for you, to prevent double disbursement.
      * @return array|null the transfer result
+     * @throws IdempotencyKeyAbsentException idempotencyKey is missing or empty.
      * @throws NombaException the transfer was rejected (4xx), e.g. insufficient balance or a missing corridor-specific field.
      * @throws OutcomeUnknownException a timeout, network error or 5xx left the transfer's outcome unknown; retry with the exception's idempotencyKey once confirmed via getTransaction.
      */
@@ -150,7 +154,9 @@ final class GlobalPayout
      * POST /v1/global-payout/exchange/authorize. Moves money between your own wallets in different currencies.
      *
      * @param array{idempotencyKey?: string, amount: int|float, sourceCurrency: string, destinationCurrency: string, senderName: string, receiverName: string, sourceCountryIsoCode: string, destinationCountryIsoCode: string, narration?: string, lockedExchangeRateId?: string} $params
+     *        Must include idempotencyKey (or pass it as $idempotencyKey) — the SDK never generates one for you, to prevent double disbursement.
      * @return array|null the exchange result
+     * @throws IdempotencyKeyAbsentException idempotencyKey is missing or empty.
      * @throws NombaException the exchange was rejected (4xx), e.g. insufficient balance in sourceCurrency.
      * @throws OutcomeUnknownException a timeout, network error or 5xx left the exchange's outcome unknown; retry with the exception's idempotencyKey once confirmed via getTransaction.
      */
@@ -173,7 +179,7 @@ final class GlobalPayout
     // One key in the body (the one the API dedupes on) and the header, so OutcomeUnknownException reports it.
     private function authorize(string $path, array $params, ?string $idempotencyKey): ?array
     {
-        $key = ($params['idempotencyKey'] ?? '') ?: ($idempotencyKey ?: Util::uuid());
+        $key = Util::requireKey($path, $params['idempotencyKey'] ?? null, $idempotencyKey);
         return $this->client->request('POST', $path, body: array_merge($params, ['idempotencyKey' => $key]), idempotencyKey: $key);
     }
 }

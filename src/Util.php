@@ -50,6 +50,24 @@ final class Util
         return $params;
     }
 
+    /**
+     * Resolves a required idempotency key for an endpoint with no other caller-supplied reference field to
+     * fall back on (e.g. GlobalPayout, GlobalCollections). Unlike a plain `?:` chain, a key of "0" is not
+     * treated as absent.
+     *
+     * @param string|null ...$candidates checked in order; the first non-null, non-empty string wins
+     * @throws IdempotencyKeyAbsentException every candidate is null or ""
+     */
+    public static function requireKey(string $path, ?string ...$candidates): string
+    {
+        foreach ($candidates as $key) {
+            if ($key !== null && $key !== '') {
+                return $key;
+            }
+        }
+        throw new IdempotencyKeyAbsentException('idempotencyKey', $path);
+    }
+
     /** @return string a random RFC 4122 v4 UUID, used as a default idempotency key. */
     public static function uuid(): string
     {

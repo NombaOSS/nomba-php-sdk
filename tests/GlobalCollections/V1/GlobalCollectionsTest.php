@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Nomba\Tests\GlobalCollections\V1;
 
+use Nomba\IdempotencyKeyAbsentException;
 use Nomba\NombaException;
 use Nomba\OutcomeUnknownException;
 use Nomba\Tests\TestCase;
@@ -20,13 +21,13 @@ final class GlobalCollectionsTest extends TestCase
         $this->assertSame(['GET', 'https://api.nomba.com/v1/global-collection/transactions/a822e327'], [$this->api(1)['method'], $this->api(1)['url']]);
     }
 
-    public function testInitiateInflowGeneratesOneKeyForBodyAndHeader(): void
+    public function testInitiateInflowSendsOneKeyForBodyAndHeader(): void
     {
-        $this->nomba->globalCollections->initiateInflow(self::INFLOW);
+        $this->nomba->globalCollections->initiateInflow(self::INFLOW + ['idempotencyKey' => 'mine']);
         $call = $this->api();
         $this->assertSame('https://api.nomba.com/v1/global-collection/inflow/initiate', $call['url']);
-        $this->assertSame(self::INFLOW + ['idempotencyKey' => $call['key']], $call['body']);
-        $this->assertMatchesRegularExpression(self::UUID, $call['key']);
+        $this->assertSame(self::INFLOW + ['idempotencyKey' => 'mine'], $call['body']);
+        $this->assertSame('mine', $call['key']);
     }
 
     public function testInitiateInflowUsesTheCallersKeyAndAnUnknownOutcomeReportsIt(): void
@@ -43,11 +44,19 @@ final class GlobalCollectionsTest extends TestCase
         $this->assertRejectsBadIds(fn ($id) => $this->nomba->globalCollections->getTransaction($id));
     }
 
-    public function testAnEmptyKeyIsReplacedAndBodyAndHeaderStillMatch(): void
+    public function testAMissingOrEmptyKeyThrowsBeforeAnythingIsSent(): void
     {
-        $this->nomba->globalCollections->initiateInflow(self::INFLOW + ['idempotencyKey' => '']);
-        $call = $this->api();
-        $this->assertMatchesRegularExpression(self::UUID, $call['key']);
-        $this->assertSame($call['key'], $call['body']['idempotencyKey']);
+        foreach ([self::INFLOW, self::INFLOW + ['idempotencyKey' => '']] as $params) {
+            $e = self::thrown(fn () => $this->nomba->globalCollections->initiateInflow($params));
+            $this->assertInstanceOf(IdempotencyKeyAbsentException::class, $e);
+            $this->assertSame(['idempotencyKey', '/v1/global-collection/inflow/initiate'], [$e->field, $e->path]);
+        }
+        $this->assertSame([], $this->apiCalls());
+    }
+
+    public function testAKeyOfLiteralZeroIsAValidKeyNotAnAbsentOne(): void
+    {
+        $this->nomba->globalCollections->initiateInflow(self::INFLOW + ['idempotencyKey' => '0']);
+        $this->assertSame('0', $this->api()['body']['idempotencyKey']);
     }
 }

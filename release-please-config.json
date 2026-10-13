@@ -72,6 +72,10 @@
                 },
                 {
                     "type": "generic",
+                    "path": "src/IdempotencyKeyAbsentException.php"
+                },
+                {
+                    "type": "generic",
                     "path": "src/MemoryTokenStore.php"
                 },
                 {

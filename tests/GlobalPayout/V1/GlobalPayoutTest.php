@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Nomba\Tests\GlobalPayout\V1;
 
+use Nomba\IdempotencyKeyAbsentException;
 use Nomba\NombaException;
 use Nomba\OutcomeUnknownException;
 use Nomba\Tests\TestCase;
@@ -63,11 +64,11 @@ final class GlobalPayoutTest extends TestCase
 
     public function testAuthorizeTransferSendsABodyKeyMatchingTheHeader(): void
     {
-        $this->nomba->globalPayout->authorizeTransfer(self::TRANSFER);
+        $this->nomba->globalPayout->authorizeTransfer(self::TRANSFER + ['idempotencyKey' => 'mine']);
         $call = $this->api();
         $this->assertSame('https://api.nomba.com/v1/global-payout/transfer/authorize', $call['url']);
-        $this->assertSame(self::TRANSFER + ['idempotencyKey' => $call['key']], $call['body']);
-        $this->assertMatchesRegularExpression(self::UUID, $call['key']);
+        $this->assertSame(self::TRANSFER + ['idempotencyKey' => 'mine'], $call['body']);
+        $this->assertSame('mine', $call['key']);
     }
 
     public function testAuthorizeExchangeKeepsTheCallersKeyAndA409ReportsIt(): void
@@ -90,11 +91,19 @@ final class GlobalPayoutTest extends TestCase
         $this->assertSame('mine', $this->api()['body']['idempotencyKey']);
     }
 
-    public function testAnEmptyKeyIsReplacedAndBodyAndHeaderStillMatch(): void
+    public function testAMissingOrEmptyKeyThrowsBeforeAnythingIsSent(): void
     {
-        $this->nomba->globalPayout->authorizeTransfer(self::TRANSFER + ['idempotencyKey' => '']);
-        $call = $this->api();
-        $this->assertMatchesRegularExpression(self::UUID, $call['key']);
-        $this->assertSame($call['key'], $call['body']['idempotencyKey']);
+        foreach ([self::TRANSFER, self::TRANSFER + ['idempotencyKey' => '']] as $params) {
+            $e = self::thrown(fn () => $this->nomba->globalPayout->authorizeTransfer($params));
+            $this->assertInstanceOf(IdempotencyKeyAbsentException::class, $e);
+            $this->assertSame(['idempotencyKey', '/v1/global-payout/transfer/authorize'], [$e->field, $e->path]);
+        }
+        $this->assertSame([], $this->apiCalls());
+    }
+
+    public function testAKeyOfLiteralZeroIsAValidKeyNotAnAbsentOne(): void
+    {
+        $this->nomba->globalPayout->authorizeTransfer(self::TRANSFER + ['idempotencyKey' => '0']);
+        $this->assertSame('0', $this->api()['body']['idempotencyKey']);
     }
 }
