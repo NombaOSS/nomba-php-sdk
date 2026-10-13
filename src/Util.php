@@ -20,10 +20,15 @@ declare(strict_types=1);
 
 namespace Nomba;
 
-/** @internal */
+/** @internal Shared helpers used by the resource classes; not part of the public API. */
 final class Util
 {
-    // Path ids come from callers; reject values that would change the endpoint ("", ".", "..").
+    /**
+     * URL-encodes a path segment supplied by the caller (e.g. a sub-account or terminal id), and rejects
+     * values that would otherwise change which endpoint gets called.
+     *
+     * @throws \InvalidArgumentException $v is "", ".", or ".." — each would alter the request path.
+     */
     public static function pathId(string $v): string
     {
         if ($v === '' || $v === '.' || $v === '..') {
@@ -32,14 +37,20 @@ final class Util
         return rawurlencode($v);
     }
 
-    // The API returns cursor "" on the last page; the docs say to send a cursor only when given one.
+    /**
+     * Normalizes a page-params array before sending it as a query string: the API returns cursor "" on the
+     * last page, and the docs say to send a cursor only when one was given.
+     *
+     * @param array{limit?: int, cursor?: string} $params
+     * @return array{limit?: int, cursor?: string|null}
+     */
     public static function pageQuery(array $params): array
     {
         $params['cursor'] = ($params['cursor'] ?? '') ?: null;
         return $params;
     }
 
-    /** A random RFC 4122 v4 UUID. */
+    /** @return string a random RFC 4122 v4 UUID, used as a default idempotency key. */
     public static function uuid(): string
     {
         $b = random_bytes(16);
@@ -48,7 +59,11 @@ final class Util
         return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($b), 4));
     }
 
-    // A header-safe idempotency key: printable ASCII, no spaces.
+    /**
+     * Guards the X-Idempotent-key header value before it is sent.
+     *
+     * @throws \InvalidArgumentException $key contains anything other than printable ASCII, or a space.
+     */
     public static function assertKey(string $key): void
     {
         if (!preg_match('/^[\x21-\x7e]+$/', $key)) {
@@ -60,7 +75,8 @@ final class Util
      * Yields every item across pages, following `cursor` until the API returns none.
      * Lazy: a page is fetched only when the previous one is consumed.
      *
-     * @param callable(?string): array{results?: array, cursor?: string} $fetchPage
+     * @param callable(?string): array{results?: array, cursor?: string} $fetchPage fetches one page, given the previous page's cursor (null for the first page)
+     * @return \Generator<mixed> yields each page's items in order
      */
     public static function paginate(callable $fetchPage): \Generator
     {

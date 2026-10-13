@@ -21,9 +21,16 @@ declare(strict_types=1);
 namespace Nomba\DirectDebits\V1;
 
 use Nomba\Nomba;
+use Nomba\NombaException;
+use Nomba\OutcomeUnknownException;
 use Nomba\Util;
 
-/** @see https://developer.nomba.com/docs/api-reference/direct-debits */
+/**
+ * Recurring debit mandates: create a mandate once, then pull payments from the customer's bank account on
+ * your own schedule.
+ *
+ * @see https://developer.nomba.com/docs/api-reference/direct-debits
+ */
 final class DirectDebits
 {
     public function __construct(private readonly Nomba $client)
@@ -41,7 +48,9 @@ final class DirectDebits
      *
      * @param array{customerAccountNumber: string, bankCode: string, customerName: string, customerAddress?: string, customerAccountName: string, amount: int|float, frequency: string, narration?: string, customerPhoneNumber?: string, merchantReference: string, startDate: string, endDate: string, customerEmail: string, startImmediately?: bool} $params
      *        merchantReference is a numeric string, unique per transaction, and the default idempotency key.
-     * @return array{mandateId: string, merchantReference: string, phoneNumber: string, description: string}
+     * @return array{mandateId: string, merchantReference: string, phoneNumber: string, description: string}|null
+     * @throws NombaException a required field is missing or invalid, or the call failed.
+     * @throws OutcomeUnknownException a timeout, network error or 5xx left the mandate's creation unconfirmed; check it (webhook or getMandateStatus) before retrying with the same merchantReference.
      */
     public function createMandate(array $params, ?string $idempotencyKey = null): ?array
     {
@@ -55,7 +64,12 @@ final class DirectDebits
         );
     }
 
-    /** GET /v1/direct-debits/status?mandateId={mandateId} */
+    /**
+     * GET /v1/direct-debits/status?mandateId={mandateId}
+     *
+     * @return array|null the mandate's current status
+     * @throws NombaException $mandateId does not match a mandate, or the call failed.
+     */
     public function getMandateStatus(string $mandateId): ?array
     {
         return $this->client->request('GET', '/v1/direct-debits/status', query: ['mandateId' => $mandateId]);
@@ -67,6 +81,9 @@ final class DirectDebits
      * deduplicated; otherwise the client generates a fresh one per call.
      *
      * @param array{mandateId: string, amount: string} $params amount is a decimal string, e.g. "110.00"
+     * @return array|null the debit result
+     * @throws NombaException the mandate is not active or the debit was rejected (4xx).
+     * @throws OutcomeUnknownException a timeout, network error or 5xx left the debit's outcome unknown; check it (webhook or getMandateStatus) before retrying with the same idempotencyKey.
      */
     public function debitMandate(array $params, ?string $idempotencyKey = null): ?array
     {
@@ -78,6 +95,8 @@ final class DirectDebits
      * array (typed here as the guide shows). Dates may come back as [year, month, day, hour, minute] arrays.
      *
      * @param array{page: int, pageSize: int, from?: string, to?: string, status?: string} $params
+     * @return array|null one page of mandates matching $params
+     * @throws NombaException the call failed.
      */
     public function listMandates(array $params): ?array
     {
@@ -89,6 +108,8 @@ final class DirectDebits
      * as debitMandate); pass your own if you need a retry deduplicated.
      *
      * @param array{mandateId: string, status: 'SUSPEND'|'ACTIVE'|'DELETE'} $params
+     * @return array|null the mandate's updated status
+     * @throws NombaException $params['mandateId'] does not match a mandate, or the call failed.
      */
     public function updateMandateStatus(array $params, ?string $idempotencyKey = null): ?array
     {

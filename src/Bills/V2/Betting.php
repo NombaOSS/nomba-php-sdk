@@ -21,6 +21,9 @@ declare(strict_types=1);
 namespace Nomba\Bills\V2;
 
 use Nomba\Nomba;
+use Nomba\NombaException;
+use Nomba\OutcomeUnknownException;
+use Nomba\UnconfirmedOutcomeException;
 use Nomba\Util;
 
 /**
@@ -49,13 +52,23 @@ final class Betting
      * @param array{bettingProvider: string, merchantTxRef: string, phoneNumber: string, payerName: string, amount: int|float, customerId: string} $params
      * @param array{idempotencyKey?: string, onSuccess?: callable, onPending?: callable} $options
      *        onPending runs instead of throwing UnconfirmedOutcomeException when code "201" (processing) comes back.
+     * @return mixed the payment result, or whatever $options['onSuccess']/['onPending'] returns
+     * @throws NombaException the payment was rejected (4xx), e.g. an invalid customer id or insufficient funds.
+     * @throws OutcomeUnknownException a timeout, network error or 5xx left the payment's outcome unknown; check it (webhook or requery) before retrying with the same merchantTxRef.
+     * @throws UnconfirmedOutcomeException the payment is pending (code "201") and no onPending handler was given.
      */
     public function payBetting(array $params, array $options = []): mixed
     {
         return $this->pay('/v2/bill/betting', $params, $options);
     }
 
-    /** POST /v2/bill/betting/{subAccountId}. Pays from a sub account. */
+    /**
+     * POST /v2/bill/betting/{subAccountId}. Pays from a sub account.
+     *
+     * @throws NombaException $subAccountId is not one of your sub accounts, or the payment was rejected (4xx).
+     * @throws OutcomeUnknownException a timeout, network error or 5xx left the payment's outcome unknown.
+     * @throws UnconfirmedOutcomeException the payment is pending and no onPending handler was given.
+     */
     public function payBettingFromSubAccount(string $subAccountId, array $params, array $options = []): mixed
     {
         return $this->pay('/v2/bill/betting/' . Util::pathId($subAccountId), $params, $options);

@@ -27,6 +27,10 @@ namespace Nomba;
  */
 class TokenException extends \RuntimeException
 {
+    /**
+     * @param string $action "issue" or "refresh" — which auth call failed
+     * @param \Throwable $previous the underlying failure, available via getPrevious()
+     */
     public function __construct(string $action, \Throwable $previous)
     {
         parent::__construct("Could not $action a token; no request was sent: " . $previous->getMessage(), 0, $previous);

@@ -21,6 +21,9 @@ declare(strict_types=1);
 namespace Nomba\AirtimeData\V2;
 
 use Nomba\Nomba;
+use Nomba\NombaException;
+use Nomba\OutcomeUnknownException;
+use Nomba\UnconfirmedOutcomeException;
 use Nomba\Util;
 
 /**
@@ -50,13 +53,23 @@ final class Data
      * @param array{productId: string, phoneNumber: string, network: string, merchantTxRef: string, senderName?: string} $params
      * @param array{idempotencyKey?: string, onSuccess?: callable, onPending?: callable} $options
      *        onPending runs instead of throwing UnconfirmedOutcomeException when code "201" (processing) comes back.
+     * @return mixed the purchase result, or whatever $options['onSuccess']/['onPending'] returns
+     * @throws NombaException the purchase was rejected (4xx), e.g. an invalid productId or insufficient funds.
+     * @throws OutcomeUnknownException a timeout, network error or 5xx left the purchase's outcome unknown; check it (webhook or requery) before retrying with the same merchantTxRef.
+     * @throws UnconfirmedOutcomeException the purchase is pending (code "201") and no onPending handler was given.
      */
     public function buyData(array $params, array $options = []): mixed
     {
         return $this->buy('/v2/bill/data', $params, $options);
     }
 
-    /** POST /v2/bill/data/{subAccountId}. Buys from a sub account. */
+    /**
+     * POST /v2/bill/data/{subAccountId}. Buys from a sub account.
+     *
+     * @throws NombaException $subAccountId is not one of your sub accounts, or the purchase was rejected (4xx).
+     * @throws OutcomeUnknownException a timeout, network error or 5xx left the purchase's outcome unknown.
+     * @throws UnconfirmedOutcomeException the purchase is pending and no onPending handler was given.
+     */
     public function buyDataFromSubAccount(string $subAccountId, array $params, array $options = []): mixed
     {
         return $this->buy('/v2/bill/data/' . Util::pathId($subAccountId), $params, $options);

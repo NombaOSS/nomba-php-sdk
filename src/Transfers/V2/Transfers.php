@@ -21,6 +21,9 @@ declare(strict_types=1);
 namespace Nomba\Transfers\V2;
 
 use Nomba\Nomba;
+use Nomba\NombaException;
+use Nomba\OutcomeUnknownException;
+use Nomba\UnconfirmedOutcomeException;
 use Nomba\Util;
 
 /**
@@ -45,17 +48,23 @@ final class Transfers
     {
     }
 
-    /** GET /v1/transfers/banks */
+    /**
+     * GET /v1/transfers/banks
+     *
+     * @return list<array{code: string, name: string, nipCode: ?string, logo: string}>|null
+     * @throws NombaException the call failed.
+     */
     public function listBanks(): ?array
     {
         return $this->client->request('GET', '/v1/transfers/banks');
     }
 
     /**
-     * POST /v1/transfers/bank/lookup
+     * POST /v1/transfers/bank/lookup. Confirms the account holder's name before sending a bank transfer.
      *
      * @param array{accountNumber: string, bankCode: string} $params
-     * @return array{accountNumber?: string, accountName?: string}
+     * @return array{accountNumber?: string, accountName?: string}|null
+     * @throws NombaException the account number or bank code is invalid, or the call failed.
      */
     public function lookupBankAccount(array $params): ?array
     {
@@ -69,13 +78,23 @@ final class Transfers
      *        merchantTxRef is unique per transfer, and reused (never regenerated) when retrying a pending one.
      * @param array{idempotencyKey?: string, onSuccess?: callable, onPending?: callable} $options
      *        onPending runs instead of throwing UnconfirmedOutcomeException when code "201" (processing) comes back.
+     * @return mixed the transfer result, or whatever $options['onSuccess']/['onPending'] returns
+     * @throws NombaException the transfer was rejected (4xx), e.g. insufficient funds or an invalid account.
+     * @throws OutcomeUnknownException a timeout, network error or 5xx left the transfer's outcome unknown; check it (webhook or requery) before retrying with the same merchantTxRef.
+     * @throws UnconfirmedOutcomeException the transfer is pending (code "201") and no onPending handler was given.
      */
     public function bankTransfer(array $params, array $options = []): mixed
     {
         return $this->send('/v2/transfers/bank', $params, $options);
     }
 
-    /** POST /v2/transfers/bank/{subAccountId}. You must ask Nomba to profile you for sub account transfers. */
+    /**
+     * POST /v2/transfers/bank/{subAccountId}. You must ask Nomba to profile you for sub account transfers.
+     *
+     * @throws NombaException $subAccountId is not profiled for transfers, or the transfer was rejected (4xx).
+     * @throws OutcomeUnknownException a timeout, network error or 5xx left the transfer's outcome unknown.
+     * @throws UnconfirmedOutcomeException the transfer is pending and no onPending handler was given.
+     */
     public function bankTransferFromSubAccount(string $subAccountId, array $params, array $options = []): mixed
     {
         return $this->send('/v2/transfers/bank/' . Util::pathId($subAccountId), $params, $options);
@@ -86,13 +105,22 @@ final class Transfers
      *
      * @param array{amount: int|float, receiverAccountId: string, merchantTxRef: string, senderName?: string, narration?: string} $params
      * @param array{idempotencyKey?: string, onSuccess?: callable, onPending?: callable} $options
+     * @throws NombaException the transfer was rejected (4xx), e.g. insufficient funds or an invalid receiverAccountId.
+     * @throws OutcomeUnknownException a timeout, network error or 5xx left the transfer's outcome unknown.
+     * @throws UnconfirmedOutcomeException the transfer is pending and no onPending handler was given.
      */
     public function walletTransfer(array $params, array $options = []): mixed
     {
         return $this->send('/v2/transfers/wallet', $params, $options);
     }
 
-    /** POST /v2/transfers/wallet/{subAccountId} */
+    /**
+     * POST /v2/transfers/wallet/{subAccountId}
+     *
+     * @throws NombaException the transfer was rejected (4xx).
+     * @throws OutcomeUnknownException a timeout, network error or 5xx left the transfer's outcome unknown.
+     * @throws UnconfirmedOutcomeException the transfer is pending and no onPending handler was given.
+     */
     public function walletTransferFromSubAccount(string $subAccountId, array $params, array $options = []): mixed
     {
         return $this->send('/v2/transfers/wallet/' . Util::pathId($subAccountId), $params, $options);

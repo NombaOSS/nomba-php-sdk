@@ -108,6 +108,7 @@ final class Nomba
      * @param int $retryDelayMs Delay before the first retry; it doubles each time.
      * @param callable|null $transport fn(string $method, string $url, array $headers, ?string $body, int $timeoutMs): array{int, string}
      *                                 (status, raw body). Throws on network failure. Defaults to ext-curl.
+     * @throws \InvalidArgumentException $environment is neither "production" nor "sandbox".
      */
     public function __construct(
         private readonly string $clientId,
@@ -157,13 +158,26 @@ final class Nomba
         $this->webhooks = new Webhooks($this);
     }
 
-    /** POST /v1/auth/token/issue */
+    /**
+     * POST /v1/auth/token/issue. Rarely needs calling directly: request() issues a token automatically on
+     * first use, and refreshes or re-issues it as needed.
+     *
+     * @return array the issued token (businessId, access_token, refresh_token, expiresAt)
+     * @throws TokenException the credentials were rejected, or the issue request otherwise failed. No API request was sent.
+     */
     public function issueToken(): array
     {
         return $this->locked(fn () => $this->issue());
     }
 
-    /** POST /v1/auth/token/refresh */
+    /**
+     * POST /v1/auth/token/refresh. Rarely needs calling directly: request() refreshes automatically within
+     * 5 minutes of expiry.
+     *
+     * @return array the refreshed token (businessId, access_token, refresh_token, expiresAt)
+     * @throws \LogicException no token is currently held; call issueToken() first.
+     * @throws TokenException the refresh was rejected or otherwise failed. No API request was sent.
+     */
     public function refreshToken(): array
     {
         return $this->locked(function () {
@@ -172,7 +186,12 @@ final class Nomba
         });
     }
 
-    /** POST /v1/auth/token/revoke. No-op if no token is held. */
+    /**
+     * POST /v1/auth/token/revoke. No-op if no token is held. A failure to clear the local token store is
+     * reported through onStoreError rather than thrown; the token is still revoked server-side.
+     *
+     * @throws NombaException the revoke request failed.
+     */
     public function revokeToken(): void
     {
         $this->locked(function () {
@@ -195,10 +214,26 @@ final class Nomba
     }
 
     /**
-     * Authenticated call. Issues or refreshes the token as needed; returns the response `data`.
-     * `okCodes` lists the body codes that are not errors. Every non-GET call carries an idempotency key.
+     * Authenticated call. Issues or refreshes the token as needed; returns the response `data`. An escape
+     * hatch for an endpoint this SDK does not yet wrap a resource method around; prefer the resource methods
+     * ($nomba->accounts, ->transfers, etc.) where one exists.
      *
-     * @param array<string, string|int|float|bool|null> $query null values are dropped
+     * @param string $method an HTTP method, e.g. "GET" or "POST"
+     * @param string $path the request path, starting with "/", e.g. "/v1/accounts/parent"
+     * @param array<string, string|int|float|bool|null> $query appended as a query string; null values are dropped
+     * @param mixed $body JSON-encoded as the request body; null sends no body
+     * @param list<string> $okCodes body `code` values that are not errors (default ["00"])
+     * @param string|int|null $idempotencyKey sent as X-Idempotent-key on non-GET calls; a UUID is generated if omitted
+     * @param string $codeField the response field read as the body code (default "code")
+     * @param string $descriptionField the response field read as the error description (default "description")
+     * @param list<string> $pendingCodes codes within $okCodes that mean "pending" rather than "success"; see Outcome::settle
+     * @param callable|null $onSuccess runs on success instead of just returning the data
+     * @param callable|null $onPending runs on a pending code instead of throwing UnconfirmedOutcomeException
+     * @return mixed the response `data`, or whatever $onSuccess/$onPending returns
+     * @throws NombaException a non-2xx response, or a 2xx whose body code is not in $okCodes.
+     * @throws OutcomeUnknownException a timeout, network error, 5xx or 409 left a mutating call's outcome unknown.
+     * @throws UnconfirmedOutcomeException the response's code is in $pendingCodes and no $onPending was given.
+     * @throws TokenException issuing or refreshing the access token failed; no request for $path was sent.
      */
     public function request(
         string $method,
@@ -434,7 +469,13 @@ final class Nomba
         }
     }
 
-    /** @return array{int, string} */
+    /**
+     * The default transport. ponytail: untested — every test injects a fake `transport` callable instead
+     * (see tests/TestCase.php), by design, so the suite never makes a real network call; exercising this
+     * directly would need live network I/O.
+     *
+     * @return array{int, string}
+     */
     private static function curl(string $method, string $url, array $headers, ?string $body, int $timeoutMs): array
     {
         $ch = curl_init($url);

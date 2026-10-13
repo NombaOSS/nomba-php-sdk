@@ -21,6 +21,7 @@ declare(strict_types=1);
 namespace Nomba\Bills\V1;
 
 use Nomba\Nomba;
+use Nomba\NombaException;
 
 /**
  * Betting provider listing and customer-id lookup (v1), no payment endpoint. Pay with
@@ -34,16 +35,23 @@ final class BillBetting
     {
     }
 
-    /** GET /v1/bill/betting/providers. Pass id as providerId / bettingProvider. */
+    /**
+     * GET /v1/bill/betting/providers. Pass id as providerId / bettingProvider.
+     *
+     * @throws NombaException the call failed.
+     */
     public function getBettingProviders(): ?array
     {
         return $this->client->request('GET', '/v1/bill/betting/providers');
     }
 
     /**
-     * GET /v1/bill/betting/lookup. Returns the customer's name.
+     * GET /v1/bill/betting/lookup. Returns the customer's name. Validate a customer id before paying it
+     * with Nomba\Bills\V2\Betting::payBetting.
      *
-     * @param array{providerId: string, customerId: string} $params
+     * @param array{providerId: string, customerId: string} $params providerId from getBettingProviders
+     * @return string|null the customer's name on the betting account
+     * @throws NombaException the customer id is invalid or not found, or the call failed.
      */
     public function lookupCustomer(array $params): ?string
     {

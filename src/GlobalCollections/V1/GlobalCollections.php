@@ -21,6 +21,8 @@ declare(strict_types=1);
 namespace Nomba\GlobalCollections\V1;
 
 use Nomba\Nomba;
+use Nomba\NombaException;
+use Nomba\OutcomeUnknownException;
 use Nomba\Util;
 
 /**
@@ -37,7 +39,8 @@ final class GlobalCollections
     /**
      * GET /v1/global-collection/drc/inflow/providers
      *
-     * @return list<array{code: string, displayName: string}> pass code as topupVendor
+     * @return list<array{code: string, displayName: string}>|null pass code as topupVendor
+     * @throws NombaException the call failed.
      */
     public function inflowProviders(): ?array
     {
@@ -51,7 +54,9 @@ final class GlobalCollections
      * rejection, use a new key.
      *
      * @param array{phoneNumber: string, callbackUrl: string, amount: int|float, currency: string, topupVendor: string, idempotencyKey?: string} $params
-     * @return array{transactionReference: string, status: string, message?: string, idempotencyKey?: string}
+     * @return array{transactionReference: string, status: string, message?: string, idempotencyKey?: string}|null
+     * @throws NombaException the request was rejected (4xx), e.g. an invalid phone number or topupVendor.
+     * @throws OutcomeUnknownException a timeout, network error or 5xx left the request's outcome unknown; retry with the exception's idempotencyKey once confirmed via getTransaction.
      */
     public function initiateInflow(array $params, ?string $idempotencyKey = null): ?array
     {
@@ -62,6 +67,9 @@ final class GlobalCollections
     /**
      * GET /v1/global-collection/transactions/{transactionId}, with the transactionReference from initiateInflow.
      * Status PENDING_APPROVAL: no outcome within the polling window; it can still settle later.
+     *
+     * @return array|null the matching transaction
+     * @throws NombaException $transactionId does not match a transaction, or the call failed.
      */
     public function getTransaction(string $transactionId): ?array
     {

@@ -21,6 +21,7 @@ declare(strict_types=1);
 namespace Nomba\Transactions\V1;
 
 use Nomba\Nomba;
+use Nomba\NombaException;
 use Nomba\Util;
 
 /**
@@ -39,13 +40,20 @@ final class Transactions
      * GET /v1/transactions/bank. Credit/debit transactions on the parent account.
      *
      * @param array{limit?: int, cursor?: string, dateFrom?: string, dateTo?: string} $params
+     * @return array{results: array, cursor: string}|null cursor is "" on the last page
+     * @throws NombaException the call failed.
      */
     public function listBankTransactions(array $params = []): ?array
     {
         return $this->client->request('GET', '/v1/transactions/bank', query: Util::pageQuery($params));
     }
 
-    /** Every credit/debit transaction, across all pages. Starts at $params['cursor'] if given. */
+    /**
+     * Every credit/debit transaction, across all pages. Starts at $params['cursor'] if given.
+     *
+     * @return \Generator<array> yields each page's results lazily, fetching the next page only once consumed
+     * @throws NombaException a page's fetch failed.
+     */
     public function iterateBankTransactions(array $params = []): \Generator
     {
         return Util::paginate(fn (?string $cursor) => $this->listBankTransactions($cursor ? array_merge($params, ['cursor' => $cursor]) : $params));
@@ -56,6 +64,7 @@ final class Transactions
      * guide names no paging parameter, so only the first page is returned. Amounts come back as strings.
      *
      * @param array{accountNumber: string, dateFrom?: string, dateTo?: string} $params accountNumber is the virtual account number
+     * @throws NombaException $params['accountNumber'] is not a virtual account number, or the call failed.
      */
     public function listVirtualAccountTransactions(array $params): ?array
     {
@@ -64,25 +73,45 @@ final class Transactions
         return $this->client->request('GET', '/v1/transactions/virtual', query: $query);
     }
 
-    /** GET /v1/transactions/accounts */
+    /**
+     * GET /v1/transactions/accounts
+     *
+     * @return array{results: array, cursor: string}|null cursor is "" on the last page
+     * @throws NombaException the call failed.
+     */
     public function listParentTransactions(array $params = []): ?array
     {
         return $this->client->request('GET', '/v1/transactions/accounts', query: Util::pageQuery($params));
     }
 
-    /** Every transaction on the parent account, across all pages. Starts at $params['cursor'] if given. */
+    /**
+     * Every transaction on the parent account, across all pages. Starts at $params['cursor'] if given.
+     *
+     * @return \Generator<array> yields each page's results lazily, fetching the next page only once consumed
+     * @throws NombaException a page's fetch failed.
+     */
     public function iterateParentTransactions(array $params = []): \Generator
     {
         return Util::paginate(fn (?string $cursor) => $this->listParentTransactions($cursor ? array_merge($params, ['cursor' => $cursor]) : $params));
     }
 
-    /** GET /v1/transactions/accounts/{subAccountId} */
+    /**
+     * GET /v1/transactions/accounts/{subAccountId}
+     *
+     * @return array{results: array, cursor: string}|null cursor is "" on the last page
+     * @throws NombaException $subAccountId is not one of your sub accounts, or the call failed.
+     */
     public function listSubAccountTransactions(string $subAccountId, array $params = []): ?array
     {
         return $this->client->request('GET', '/v1/transactions/accounts/' . Util::pathId($subAccountId), query: Util::pageQuery($params));
     }
 
-    /** Every transaction on a sub account, across all pages. Starts at $params['cursor'] if given. */
+    /**
+     * Every transaction on a sub account, across all pages. Starts at $params['cursor'] if given.
+     *
+     * @return \Generator<array> yields each page's results lazily, fetching the next page only once consumed
+     * @throws NombaException $subAccountId is not one of your sub accounts, or a page's fetch failed.
+     */
     public function iterateSubAccountTransactions(string $subAccountId, array $params = []): \Generator
     {
         return Util::paginate(fn (?string $cursor) => $this->listSubAccountTransactions($subAccountId, $cursor ? array_merge($params, ['cursor' => $cursor]) : $params));
@@ -94,25 +123,42 @@ final class Transactions
      *
      * @param array{transactionRef?: string, status?: string, source?: string, type?: string, terminalId?: string, rrn?: string, merchantTxRef?: string, orderReference?: string, orderId?: string} $filter
      * @param array{limit?: int, cursor?: string, dateFrom?: string, dateTo?: string} $page
+     * @return array{results: array, cursor: string}|null cursor is "" on the last page
+     * @throws NombaException the call failed.
      */
     public function filterParentTransactions(array $filter = [], array $page = []): ?array
     {
         return $this->client->request('POST', '/v1/transactions/accounts', query: Util::pageQuery($page), body: $filter);
     }
 
-    /** Every parent transaction matching the filter, across all pages. Starts at $page['cursor'] if given. */
+    /**
+     * Every parent transaction matching the filter, across all pages. Starts at $page['cursor'] if given.
+     *
+     * @return \Generator<array> yields each page's results lazily, fetching the next page only once consumed
+     * @throws NombaException a page's fetch failed.
+     */
     public function iterateFilteredParentTransactions(array $filter = [], array $page = []): \Generator
     {
         return Util::paginate(fn (?string $cursor) => $this->filterParentTransactions($filter, $cursor ? array_merge($page, ['cursor' => $cursor]) : $page));
     }
 
-    /** POST /v1/transactions/accounts/{subAccountId} */
+    /**
+     * POST /v1/transactions/accounts/{subAccountId}
+     *
+     * @return array{results: array, cursor: string}|null cursor is "" on the last page
+     * @throws NombaException $subAccountId is not one of your sub accounts, or the call failed.
+     */
     public function filterSubAccountTransactions(string $subAccountId, array $filter = [], array $page = []): ?array
     {
         return $this->client->request('POST', '/v1/transactions/accounts/' . Util::pathId($subAccountId), query: Util::pageQuery($page), body: $filter);
     }
 
-    /** Every sub account transaction matching the filter, across all pages. Starts at $page['cursor'] if given. */
+    /**
+     * Every sub account transaction matching the filter, across all pages. Starts at $page['cursor'] if given.
+     *
+     * @return \Generator<array> yields each page's results lazily, fetching the next page only once consumed
+     * @throws NombaException $subAccountId is not one of your sub accounts, or a page's fetch failed.
+     */
     public function iterateFilteredSubAccountTransactions(string $subAccountId, array $filter = [], array $page = []): \Generator
     {
         return Util::paginate(fn (?string $cursor) => $this->filterSubAccountTransactions($subAccountId, $filter, $cursor ? array_merge($page, ['cursor' => $cursor]) : $page));

@@ -62,6 +62,95 @@ final class ClientTest extends TestCase
         $this->assertSame('Bearer at2', $this->calls[3]['headers']['Authorization']);
     }
 
+    public function testRefreshTokenRefreshesTheCurrentlyStoredToken(): void
+    {
+        $this->queue = [self::ok(self::token(1)), self::ok(self::token(2))];
+        $this->nomba->issueToken();
+        $result = $this->nomba->refreshToken();
+        $this->assertSame('at2', $result['access_token']);
+        $this->assertSame('https://api.nomba.com/v1/auth/token/refresh', $this->calls[1]['url']);
+    }
+
+    public function testRefreshTokenThrowsWithoutAnExistingToken(): void
+    {
+        $e = self::thrown(fn () => $this->nomba->refreshToken());
+        $this->assertInstanceOf(\LogicException::class, $e);
+        $this->assertStringContainsString('issueToken', $e->getMessage());
+        $this->assertSame([], $this->calls);
+    }
+
+    public function testARefreshNetworkErrorWrapsInTokenException(): void
+    {
+        // A 1-minute token is within the 5-minute refresh margin, so the next request refreshes it.
+        $this->queue = [self::ok(self::token(1, 1)), self::network()];
+        $this->nomba->issueToken();
+        $e = self::thrown(fn () => $this->nomba->request('GET', '/v1/a'));
+        $this->assertInstanceOf(TokenException::class, $e);
+        $this->assertStringContainsString('Network error', $e->getPrevious()->getMessage());
+    }
+
+    public function testAnotherInstanceRenewingWhileWaitingForTheLockIsAdopted(): void
+    {
+        // get() stands in for two reads of a shared store: the first (outside the lock) sees a token about
+        // to expire; the second (after acquiring the lock) sees one another instance already renewed.
+        $store = new class implements TokenStore {
+            private int $reads = 0;
+
+            public function get(): ?array
+            {
+                return ++$this->reads === 1
+                    ? ['businessId' => 'biz', 'access_token' => 'at1', 'refresh_token' => 'rt1', 'expiresAt' => gmdate('Y-m-d\TH:i:s\Z', time() + 60)]
+                    : ['businessId' => 'biz', 'access_token' => 'at2', 'refresh_token' => 'rt2', 'expiresAt' => gmdate('Y-m-d\TH:i:s\Z', time() + 1800)];
+            }
+
+            public function set(array $token): void
+            {
+            }
+
+            public function clear(): void
+            {
+            }
+        };
+        $nomba = $this->client(['tokenStore' => $store]);
+        $this->queue = [self::ok(['done' => true])];
+        $this->assertSame(['done' => true], $nomba->request('GET', '/v1/a'));
+        $this->assertCount(1, $this->calls, 'no issue/refresh call: the other instance\'s token was adopted');
+        $this->assertSame('Bearer at2', $this->calls[0]['headers']['Authorization']);
+    }
+
+    public function testRevokeTokenIsANoOpWithoutAnExistingToken(): void
+    {
+        $this->nomba->revokeToken();
+        $this->assertSame([], $this->calls);
+    }
+
+    public function testRevokeTokenReportsAStoreClearFailureButStillSucceeds(): void
+    {
+        $errors = [];
+        $store = new class implements TokenStore {
+            public function get(): ?array
+            {
+                return ['businessId' => 'biz', 'access_token' => 'at1', 'refresh_token' => 'rt1', 'expiresAt' => gmdate('Y-m-d\TH:i:s\Z', time() + 1800)];
+            }
+
+            public function set(array $token): void
+            {
+            }
+
+            public function clear(): void
+            {
+                throw new \RuntimeException('store down');
+            }
+        };
+        $nomba = $this->client(['tokenStore' => $store, 'onStoreError' => function (\Throwable $e) use (&$errors) {
+            $errors[] = $e;
+        }]);
+        $this->queue = [[200, '{"code":"00","description":"Token revoked successfully"}']];
+        $nomba->revokeToken();
+        $this->assertCount(1, $errors);
+        $this->assertStringContainsString('store down', $errors[0]->getMessage());
+    }
+
     public function testRevokeSendsClientIdAndAccessTokenThenTheNextRequestReissues(): void
     {
         $this->queue = [self::ok(self::token(1)), [200, '{"code":"00","description":"Token revoked successfully"}'], self::ok(self::token(2)), self::ok([])];

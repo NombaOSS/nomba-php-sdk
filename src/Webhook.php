@@ -20,14 +20,24 @@ declare(strict_types=1);
 
 namespace Nomba;
 
-/** @see https://developer.nomba.com/docs/api-basics/webhook */
+/**
+ * Verifies that an incoming webhook request really came from Nomba, before you act on it.
+ *
+ * @see https://developer.nomba.com/docs/api-basics/webhook
+ */
 final class Webhook
 {
     /**
      * True when $signature (the nomba-signature header) matches the event, signed with your dashboard's
-     * webhook signature key and the nomba-timestamp header. $body is the raw request body or the decoded event.
+     * webhook signature key and the nomba-timestamp header.
      * A missing or malformed signature or body returns false rather than throwing.
      * The docs compare signatures case-insensitively, so this does too.
+     *
+     * @param string|array $body the raw request body (a JSON string) or the already-decoded event
+     * @param string|null $signature the `nomba-signature` request header
+     * @param string $timestamp the `nomba-timestamp` request header
+     * @param string $secret your dashboard's webhook signature key
+     * @return bool true if the request is authentic, false otherwise (never throws)
      */
     public static function verify(string|array $body, ?string $signature, string $timestamp, string $secret): bool
     {

@@ -39,6 +39,7 @@ final class Psr16TokenStore implements TokenStore
         return is_array($token) ? $token : null;
     }
 
+    /** @throws \RuntimeException the underlying cache rejected the write. */
     public function set(array $token): void
     {
         if (!$this->cache->set($this->key, $token)) {

@@ -21,6 +21,7 @@ declare(strict_types=1);
 namespace Nomba\AirtimeData\V1;
 
 use Nomba\Nomba;
+use Nomba\NombaException;
 use Nomba\Util;
 
 /**
@@ -37,7 +38,8 @@ final class BillData
     /**
      * GET /v1/bill/data-plan/{telco}
      *
-     * @return list<array{amount: int|float, plan: string, productId: string}> pass productId to Nomba\AirtimeData\V2\Data::buyData
+     * @return list<array{amount: int|float, plan: string, productId: string}>|null pass productId to Nomba\AirtimeData\V2\Data::buyData
+     * @throws NombaException $telco is not a recognized network, or the call failed.
      */
     public function getDataPlans(string $telco): ?array
     {

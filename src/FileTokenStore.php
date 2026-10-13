@@ -34,6 +34,7 @@ final class FileTokenStore implements TokenStore, TokenLock
     {
     }
 
+    /** @throws \RuntimeException the file is a symlink, or owned by a different user than this process. */
     public function get(): ?array
     {
         if (!is_file($this->path)) {
@@ -44,10 +45,13 @@ final class FileTokenStore implements TokenStore, TokenLock
         return is_array($token) ? $token : null;
     }
 
+    /** @throws \RuntimeException the token file could not be written. */
     public function set(array $token): void
     {
         // Write then rename, so readers never see a half-written file. tempnam creates it with mode 0600.
         $tmp = tempnam(dirname($this->path), 'nomba');
+        // ponytail: untested — tempnam() falls back to the system temp dir rather than returning false, so
+        // this only fires if even that is unwritable or full. No realistic way to force it in a test.
         if ($tmp === false) {
             throw new \RuntimeException('Cannot create a temp file next to ' . $this->path);
         }
@@ -57,6 +61,7 @@ final class FileTokenStore implements TokenStore, TokenLock
         }
     }
 
+    /** @throws \RuntimeException the token file exists but could not be deleted. */
     public function clear(): void
     {
         if (file_exists($this->path) && !unlink($this->path)) {
@@ -64,6 +69,12 @@ final class FileTokenStore implements TokenStore, TokenLock
         }
     }
 
+    /**
+     * @template T
+     * @param callable(): T $fn
+     * @return T
+     * @throws \RuntimeException the lock file could not be opened or locked.
+     */
     public function synchronized(callable $fn): mixed
     {
         $handle = fopen($this->path . '.lock', 'c');
@@ -83,6 +94,8 @@ final class FileTokenStore implements TokenStore, TokenLock
         if (is_link($this->path)) {
             throw new \RuntimeException('Refusing a symlinked token file: ' . $this->path);
         }
+        // ponytail: untested — needs a file owned by a different user, which requires another real user
+        // account or root in the test environment.
         if (function_exists('posix_geteuid') && fileowner($this->path) !== posix_geteuid()) {
             throw new \RuntimeException('Refusing a token file owned by another user: ' . $this->path);
         }

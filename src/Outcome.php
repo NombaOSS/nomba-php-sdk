@@ -28,6 +28,18 @@ namespace Nomba;
  */
 final class Outcome
 {
+    /**
+     * @param string $method the request's HTTP method, carried for the exception message only
+     * @param string $path the request's path, carried for the exception message only
+     * @param string $code the response body's code field
+     * @param mixed $data the response body's data field
+     * @param list<string> $pendingCodes which values of $code mean "pending" rather than "success"
+     * @param callable|null $onSuccess runs on success instead of just returning $data
+     * @param callable|null $onPending runs on a pending code instead of throwing UnconfirmedOutcomeException
+     * @param string|null $idempotencyKey carried into UnconfirmedOutcomeException, so a retry can reuse it
+     * @return mixed $data (or $onSuccess's return value) on success; $onPending's return value on pending
+     * @throws UnconfirmedOutcomeException $code is in $pendingCodes and no $onPending was given.
+     */
     public static function settle(
         string $method,
         string $path,
