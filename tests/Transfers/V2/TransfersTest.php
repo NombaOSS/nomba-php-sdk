@@ -103,6 +103,16 @@ final class TransfersTest extends TestCase
         $this->assertSame(['API-TRANSFER-1', 'PENDING_BILLING'], [$result['id'], $result['status']]);
     }
 
+    public function testAMissingMerchantTxRefIsGenerated(): void
+    {
+        $params = self::WALLET;
+        unset($params['merchantTxRef']);
+        $this->nomba->transfers->walletTransfer($params);
+        $call = $this->api();
+        $this->assertMatchesRegularExpression(self::UUID, $call['key']);
+        $this->assertSame($call['key'], $call['body']['merchantTxRef']);
+    }
+
     public function testEveryTransferMethodTreats201AsPending(): void
     {
         array_push($this->queue, self::processing(), self::processing(), self::processing());

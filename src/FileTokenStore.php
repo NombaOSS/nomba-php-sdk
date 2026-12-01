@@ -41,8 +41,7 @@ final class FileTokenStore implements TokenStore, TokenLock
             return null;
         }
         $this->assertOwned();
-        $token = json_decode((string) file_get_contents($this->path), true);
-        return is_array($token) ? $token : null;
+        return Util::asTokenData(json_decode((string) file_get_contents($this->path), true));
     }
 
     /** @throws \RuntimeException the token file could not be written. */

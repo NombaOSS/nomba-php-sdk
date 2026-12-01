@@ -49,7 +49,7 @@ final class Airtime
     /**
      * POST /v2/bill/topup, from the parent account.
      *
-     * @param array{amount: int|float, phoneNumber: string, network: string, merchantTxRef: string, senderName?: string} $params
+     * @param array{amount: int|float, phoneNumber: string, network: string, merchantTxRef?: string, senderName?: string} $params
      *        phoneNumber is 11 to 13 characters; merchantTxRef is unique per purchase and the default idempotency key.
      * @param array{idempotencyKey?: string, onSuccess?: callable, onPending?: callable} $options
      *        onPending runs instead of throwing UnconfirmedOutcomeException when code "201" (processing) comes back.
@@ -75,9 +75,11 @@ final class Airtime
         return $this->buy('/v2/bill/topup/' . Util::pathId($subAccountId), $params, $options);
     }
 
-    // merchantTxRef is the default idempotency key, as for every bill payment.
+    // merchantTxRef is the default idempotency key, as for every bill payment; generated if the
+    // caller didn't supply one, so a retry after an unknown outcome still has a reference to reuse.
     private function buy(string $path, array $params, array $options): mixed
     {
+        $params = Util::withDefaultRef($params, 'merchantTxRef');
         return $this->client->request(
             'POST',
             $path,

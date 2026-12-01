@@ -68,6 +68,47 @@ final class Util
         throw new IdempotencyKeyAbsentException('idempotencyKey', $path);
     }
 
+    /**
+     * Validates data read back from a token store (a file or cache entry, so not to be trusted blindly) as a
+     * well-formed token, rather than letting a corrupted or stale entry crash later on a missing key.
+     *
+     * @return array{businessId: string, access_token: string, refresh_token: string, expiresAt: string}|null
+     */
+    public static function asTokenData(mixed $v): ?array
+    {
+        if (
+            !is_array($v)
+            || !isset($v['businessId'], $v['access_token'], $v['refresh_token'], $v['expiresAt'])
+            || !is_string($v['businessId'])
+            || !is_string($v['access_token'])
+            || !is_string($v['refresh_token'])
+            || !is_string($v['expiresAt'])
+        ) {
+            return null;
+        }
+        return [
+            'businessId' => $v['businessId'],
+            'access_token' => $v['access_token'],
+            'refresh_token' => $v['refresh_token'],
+            'expiresAt' => $v['expiresAt'],
+        ];
+    }
+
+    /**
+     * Fills $field with a generated UUID when the caller left it unset or empty, so a mutating call always
+     * has its own reference to dedupe retries by, even if the caller didn't supply one.
+     *
+     * @param array<string, mixed> $params
+     * @return array<string, mixed>
+     */
+    public static function withDefaultRef(array $params, string $field): array
+    {
+        if (($params[$field] ?? '') === '') {
+            $params[$field] = self::uuid();
+        }
+        return $params;
+    }
+
     /** @return string a random RFC 4122 v4 UUID, used as a default idempotency key. */
     public static function uuid(): string
     {
@@ -93,7 +134,7 @@ final class Util
      * Yields every item across pages, following `cursor` until the API returns none.
      * Lazy: a page is fetched only when the previous one is consumed.
      *
-     * @param callable(?string): array{results?: array, cursor?: string} $fetchPage fetches one page, given the previous page's cursor (null for the first page)
+     * @param callable(?string): (array{results?: array, cursor?: string}|null) $fetchPage fetches one page, given the previous page's cursor (null for the first page)
      * @return \Generator<mixed> yields each page's items in order
      */
     public static function paginate(callable $fetchPage): \Generator

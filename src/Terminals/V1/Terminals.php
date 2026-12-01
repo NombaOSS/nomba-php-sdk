@@ -84,13 +84,14 @@ final class Terminals
      * Defaults the idempotency key to merchantTxRef, same as transfers, so a retry after a timeout doesn't
      * re-prompt the terminal.
      *
-     * @param array{merchantTxRef: string, amount: int, currency: 'NGN'|'USD'|'CDF'} $params amount in the smallest unit (e.g. kobo)
+     * @param array{merchantTxRef?: string, amount: int, currency: 'NGN'|'USD'|'CDF'} $params amount in the smallest unit (e.g. kobo)
      * @return array{paymentId: string, status: 'pending'|'completed'|'failed', amount: int|float, currency: string, createdAt: string}|null
      * @throws NombaException $terminalId does not match a terminal, or the call failed.
      * @throws OutcomeUnknownException a timeout, network error or 5xx left the prompt's outcome unknown; check it before retrying with the same merchantTxRef, to avoid re-prompting the terminal.
      */
     public function pushPaymentRequest(string $terminalId, array $params, ?string $idempotencyKey = null): ?array
     {
-        return $this->client->request('POST', '/v1/terminals/payment-request/' . Util::pathId($terminalId), body: $params, idempotencyKey: $idempotencyKey ?? $params['merchantTxRef'] ?? null);
+        $params = Util::withDefaultRef($params, 'merchantTxRef');
+        return $this->client->request('POST', '/v1/terminals/payment-request/' . Util::pathId($terminalId), body: $params, idempotencyKey: $idempotencyKey ?? $params['merchantTxRef']);
     }
 }

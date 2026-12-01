@@ -92,6 +92,7 @@ final class Nomba
     private readonly \Closure $onStoreError;
     private readonly \Closure $transport;
     // This process's copy of the latest token, used when the shared store is failing.
+    /** @var TokenData|null */
     private ?array $local = null;
     // True when the last store->set() failed, so $local is newer than whatever the store holds.
     private bool $unsynced = false;
@@ -280,6 +281,7 @@ final class Nomba
         return $this->lock ? $this->lock->synchronized($fn) : $fn();
     }
 
+    /** @return TokenData */
     private function issue(): array
     {
         try {
@@ -293,6 +295,10 @@ final class Nomba
         }
     }
 
+    /**
+     * @param TokenData $t
+     * @return TokenData
+     */
     private function refresh(array $t): array
     {
         try {
@@ -310,6 +316,10 @@ final class Nomba
         }
     }
 
+    /**
+     * @param TokenData $token
+     * @return TokenData
+     */
     private function save(array $token): array
     {
         // Nomba has already rotated the session, so this token must not be lost even if the store fails.
@@ -330,7 +340,11 @@ final class Nomba
         }
     }
 
-    /** The shared store's token, or this process's newer copy when the store is failing or behind. */
+    /**
+     * The shared store's token, or this process's newer copy when the store is failing or behind.
+     *
+     * @return TokenData|null
+     */
     private function read(): ?array
     {
         try {
@@ -347,20 +361,25 @@ final class Nomba
         return $stored === null || strtotime($local['expiresAt']) > strtotime($stored['expiresAt']) ? $local : $stored;
     }
 
+    /** @param TokenData|null $t */
+    private function usable(?array $t, ?string $rejected): bool
+    {
+        return $t !== null
+            && $t['access_token'] !== $rejected
+            && strtotime($t['expiresAt']) - time() > self::REFRESH_MARGIN_S;
+    }
+
     /** A stored token that is not `rejected` and is not within 5 minutes of expiry, else renew. */
     private function accessToken(?string $rejected = null): string
     {
-        $usable = static fn (?array $t) => $t !== null
-            && $t['access_token'] !== $rejected
-            && strtotime($t['expiresAt']) - time() > self::REFRESH_MARGIN_S;
         $cached = $this->read();
-        if ($usable($cached)) {
+        if ($this->usable($cached, $rejected) && $cached !== null) {
             return $cached['access_token'];
         }
-        $renewed = $this->locked(function () use ($usable) {
+        $renewed = $this->locked(function () use ($rejected) {
             // Another instance may have renewed while we waited for the lock.
             $current = $this->read();
-            if ($usable($current)) {
+            if ($this->usable($current, $rejected) && $current !== null) {
                 return $current;
             }
             if ($current === null) {
@@ -387,6 +406,9 @@ final class Nomba
      *   A live sandbox check (2026-09-22) showed X-Idempotent-key does not dedupe duplicate transfers or
      *   checkout orders. Such a call fails after one attempt with OutcomeUnknownException.
      * - Any other 4xx, or a non-ok body code: a definite rejection, thrown as is, no retry.
+     *
+     * @param list<string> $okCodes
+     * @param list<string> $pendingCodes
      */
     private function send(
         string $method,
@@ -431,7 +453,7 @@ final class Nomba
                 }
                 // Docs: a 200 does not always mean success; the body's code field must be "00" (or one the caller accepts).
                 $code = $json[$codeField] ?? null;
-                if (!$ok || $json === null || !is_string($code) || !in_array($code, $okCodes, true)) {
+                if (!$ok || !is_string($code) || !in_array($code, $okCodes, true)) {
                     $description = $json[$descriptionField] ?? null;
                     throw new NombaException(
                         $status,
@@ -474,6 +496,7 @@ final class Nomba
      * (see tests/TestCase.php), by design, so the suite never makes a real network call; exercising this
      * directly would need live network I/O.
      *
+     * @param non-empty-string $method
      * @return array{int, string}
      */
     private static function curl(string $method, string $url, array $headers, ?string $body, int $timeoutMs): array
@@ -485,8 +508,10 @@ final class Nomba
             CURLOPT_TIMEOUT_MS => $timeoutMs,
             CURLOPT_HTTPHEADER => array_map(static fn ($k, $v) => "$k: $v", array_keys($headers), $headers),
         ] + ($body === null ? [] : [CURLOPT_POSTFIELDS => $body]));
+        // CURLOPT_RETURNTRANSFER => true means curl_exec() returns the body as a string, or false on failure;
+        // it never returns true, but the stub's return type is the same string|bool for every option set.
         $raw = curl_exec($ch);
-        if ($raw === false) {
+        if (!is_string($raw)) {
             throw new \RuntimeException('Network error: ' . curl_error($ch));
         }
         return [curl_getinfo($ch, CURLINFO_RESPONSE_CODE), $raw];

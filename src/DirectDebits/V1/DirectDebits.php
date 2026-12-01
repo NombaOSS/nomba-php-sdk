@@ -58,7 +58,7 @@ final class DirectDebits
             'POST',
             '/v1/direct-debits',
             body: $params,
-            idempotencyKey: $idempotencyKey ?? $params['merchantReference'] ?? null,
+            idempotencyKey: $idempotencyKey ?? $params['merchantReference'],
             codeField: 'responseCode',
             descriptionField: 'responseMessage',
         );

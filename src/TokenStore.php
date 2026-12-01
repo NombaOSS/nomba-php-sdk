@@ -28,11 +28,15 @@ namespace Nomba;
  *
  * A token is array{businessId: string, access_token: string, refresh_token: string, expiresAt: string},
  * expiresAt being ISO 8601 UTC. It is plain data, so json_encode it for storage.
+ *
+ * @phpstan-type TokenData array{businessId: string, access_token: string, refresh_token: string, expiresAt: string}
  */
 interface TokenStore
 {
+    /** @return TokenData|null */
     public function get(): ?array;
 
+    /** @param TokenData $token */
     public function set(array $token): void;
 
     public function clear(): void;

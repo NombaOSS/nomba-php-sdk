@@ -62,4 +62,12 @@ final class TerminalsTest extends TestCase
         $this->nomba->terminals->pushPaymentRequest('201124LM', self::PUSH, 'override');
         $this->assertSame(['tx-1', 'override'], array_column($this->apiCalls(), 'key'));
     }
+
+    public function testAMissingMerchantTxRefIsGenerated(): void
+    {
+        $this->nomba->terminals->pushPaymentRequest('201124LM', ['amount' => 50000, 'currency' => 'NGN']);
+        $call = $this->api();
+        $this->assertMatchesRegularExpression(self::UUID, $call['key']);
+        $this->assertSame($call['key'], $call['body']['merchantTxRef']);
+    }
 }

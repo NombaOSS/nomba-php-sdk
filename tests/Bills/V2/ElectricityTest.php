@@ -51,4 +51,14 @@ final class ElectricityTest extends TestCase
     {
         $this->assertRejectsBadIds(fn ($id) => $this->nomba->electricity->payElectricityFromSubAccount($id, self::PARAMS));
     }
+
+    public function testAMissingMerchantTxRefIsGenerated(): void
+    {
+        $params = self::PARAMS;
+        unset($params['merchantTxRef']);
+        $this->nomba->electricity->payElectricity($params);
+        $call = $this->api();
+        $this->assertMatchesRegularExpression(self::UUID, $call['key']);
+        $this->assertSame($call['key'], $call['body']['merchantTxRef']);
+    }
 }

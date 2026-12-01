@@ -23,6 +23,7 @@ namespace Nomba;
 /** One token, this process only. Suits long-running workers; under PHP-FPM every request would re-issue. */
 final class MemoryTokenStore implements TokenStore
 {
+    /** @var array{businessId: string, access_token: string, refresh_token: string, expiresAt: string}|null */
     private ?array $token = null;
 
     public function get(): ?array

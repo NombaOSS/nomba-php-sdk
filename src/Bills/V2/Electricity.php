@@ -49,7 +49,7 @@ final class Electricity
     /**
      * POST /v2/bill/electricity, from the parent account. Prepaid meters get the token in meta.phcnToken.
      *
-     * @param array{disco: string, merchantTxRef: string, payerName: string, amount: int|float, customerId: string, meterType: string} $params
+     * @param array{disco: string, merchantTxRef?: string, payerName: string, amount: int|float, customerId: string, meterType: string} $params
      * @param array{idempotencyKey?: string, onSuccess?: callable, onPending?: callable} $options
      *        onPending runs instead of throwing UnconfirmedOutcomeException when code "201" (processing) comes back.
      * @return mixed the payment result, or whatever $options['onSuccess']/['onPending'] returns
@@ -74,9 +74,11 @@ final class Electricity
         return $this->pay('/v2/bill/electricity/' . Util::pathId($subAccountId), $params, $options);
     }
 
-    // merchantTxRef is the default idempotency key, as for every bill payment.
+    // merchantTxRef is the default idempotency key, as for every bill payment; generated if the
+    // caller didn't supply one, so a retry after an unknown outcome still has a reference to reuse.
     private function pay(string $path, array $params, array $options): mixed
     {
+        $params = Util::withDefaultRef($params, 'merchantTxRef');
         return $this->client->request(
             'POST',
             $path,

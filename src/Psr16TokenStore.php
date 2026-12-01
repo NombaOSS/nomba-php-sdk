@@ -35,8 +35,7 @@ final class Psr16TokenStore implements TokenStore
 
     public function get(): ?array
     {
-        $token = $this->cache->get($this->key);
-        return is_array($token) ? $token : null;
+        return Util::asTokenData($this->cache->get($this->key));
     }
 
     /** @throws \RuntimeException the underlying cache rejected the write. */

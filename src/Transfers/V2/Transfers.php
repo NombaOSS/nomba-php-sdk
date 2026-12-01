@@ -74,7 +74,7 @@ final class Transfers
     /**
      * POST /v2/transfers/bank, from the parent account.
      *
-     * @param array{amount: int|float, accountNumber: string, accountName: string, bankCode: string, merchantTxRef: string, senderName?: string, narration?: string} $params
+     * @param array{amount: int|float, accountNumber: string, accountName: string, bankCode: string, merchantTxRef?: string, senderName?: string, narration?: string} $params
      *        merchantTxRef is unique per transfer, and reused (never regenerated) when retrying a pending one.
      * @param array{idempotencyKey?: string, onSuccess?: callable, onPending?: callable} $options
      *        onPending runs instead of throwing UnconfirmedOutcomeException when code "201" (processing) comes back.
@@ -103,7 +103,7 @@ final class Transfers
     /**
      * POST /v2/transfers/wallet, from the parent account to another Nomba account.
      *
-     * @param array{amount: int|float, receiverAccountId: string, merchantTxRef: string, senderName?: string, narration?: string} $params
+     * @param array{amount: int|float, receiverAccountId: string, merchantTxRef?: string, senderName?: string, narration?: string} $params
      * @param array{idempotencyKey?: string, onSuccess?: callable, onPending?: callable} $options
      * @throws NombaException the transfer was rejected (4xx), e.g. insufficient funds or an invalid receiverAccountId.
      * @throws OutcomeUnknownException a timeout, network error or 5xx left the transfer's outcome unknown.
@@ -127,10 +127,11 @@ final class Transfers
     }
 
     // The docs call merchantTxRef an idempotency key too, and it is stable across your own retries, so it is
-    // the default X-Idempotent-key.
-    // ponytail: unverified against the sandbox (accepted format and length); if the header rejects it, change only this.
+    // the default X-Idempotent-key; generated if the caller didn't supply one, so a retry after an unknown
+    // outcome still has a reference to reuse.
     private function send(string $path, array $params, array $options): mixed
     {
+        $params = Util::withDefaultRef($params, 'merchantTxRef');
         return $this->client->request(
             'POST',
             $path,

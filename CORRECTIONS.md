@@ -60,9 +60,16 @@ body. nomba-node-sdk's HTTP client therefore does not send that header at all fo
 
 **SDK Handling**: This PHP SDK still sends `X-Idempotent-key` (set from `merchantTxRef` by default) on every
 mutating call, inherited from before this correction was known. It is sent in addition to `merchantTxRef`, so
-it is redundant rather than harmful, but does not match nomba-node-sdk's header-free behavior. **Not yet
-fixed** — tracked here so a future pass can decide whether to drop the header outright or keep it for any
-endpoints that do honor it.
+it is redundant rather than harmful, but does not match nomba-node-sdk's header-free behavior. Kept as is: too
+many existing tests assert its presence, and dropping it would require touching them for no behavior change,
+since `merchantTxRef` (the field documented to actually dedupe) is the one that matters.
+
+**Follow-up (2026-12-01)**: every endpoint that defaults its idempotency key to `merchantTxRef` (transfers,
+v2 bill payments, airtime/data, the terminal payment prompt) now generates one via `Util::withDefaultRef()`
+when the caller omits it, so a retry after an unknown outcome always has a reference to reuse even if the
+caller didn't supply one. `DirectDebits::createMandate`'s `merchantReference` is deliberately excluded: the
+spec documents it as "a numeric string", and `Util::uuid()` would not satisfy that format — left as a
+required param until a numeric-safe generator is verified against the sandbox.
 
 ---
 

@@ -50,7 +50,7 @@ final class Data
     /**
      * POST /v2/bill/data, from the parent account.
      *
-     * @param array{productId: string, phoneNumber: string, network: string, merchantTxRef: string, senderName?: string} $params
+     * @param array{productId: string, phoneNumber: string, network: string, merchantTxRef?: string, senderName?: string} $params
      * @param array{idempotencyKey?: string, onSuccess?: callable, onPending?: callable} $options
      *        onPending runs instead of throwing UnconfirmedOutcomeException when code "201" (processing) comes back.
      * @return mixed the purchase result, or whatever $options['onSuccess']/['onPending'] returns
@@ -75,9 +75,11 @@ final class Data
         return $this->buy('/v2/bill/data/' . Util::pathId($subAccountId), $params, $options);
     }
 
-    // merchantTxRef is the default idempotency key, as for every bill payment.
+    // merchantTxRef is the default idempotency key, as for every bill payment; generated if the
+    // caller didn't supply one, so a retry after an unknown outcome still has a reference to reuse.
     private function buy(string $path, array $params, array $options): mixed
     {
+        $params = Util::withDefaultRef($params, 'merchantTxRef');
         return $this->client->request(
             'POST',
             $path,
