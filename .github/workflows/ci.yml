@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: ci (${{ matrix.php-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php-version: ["8.1", "8.2", "8.3", "8.4", "8.5"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php-version }}
+          coverage: none
+          tools: composer
+      - name: Validate, install and run the package's checks
+        run: |
+          if [ ! -f composer.json ]; then
+            echo "::notice::No composer.json yet; nothing to check."
+            exit 0
+          fi
+          composer validate --strict
+          composer update --no-interaction --no-progress --prefer-dist --no-plugins
+          composer audit
+          for script in cs-check analyse test; do
+            if jq -e --arg s "$script" '.scripts[$s]' composer.json >/dev/null; then
+              composer run-script --no-interaction "$script"
+            fi
+          done
