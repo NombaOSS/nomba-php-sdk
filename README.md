@@ -7,7 +7,7 @@
 
 PHP client for [Nomba's](https://developer.nomba.com) APIs: accounts, virtual accounts, checkout, card charges, transfers, transactions, terminals, direct debits, bills, airtime/data, global payouts and collections, and webhook verification. It is a port of `nomba-node-sdk`, with the same token handling, retry rules and idempotency keys.
 
-[![CI](https://github.com/nomba/nomba-php-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/nomba/nomba-php-sdk/actions/workflows/ci.yml)
+[![CI](https://github.com/NombaOSS/nomba-php-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/NombaOSS/nomba-php-sdk/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 Requires PHP 8.1 or later. No runtime dependencies beyond `ext-curl` and `ext-json`.
@@ -296,6 +296,8 @@ You can also implement `Nomba\TokenStore` (`get`, `set`, `clear`) and `Nomba\Tok
 
 The client defaults to `'production'`; pass `'environment' => 'sandbox'` to use `https://sandbox.nomba.com` instead. Sandbox and production have separate credentials, from your Nomba dashboard.
 
+Never commit API keys, client secrets, account IDs or a `.env` file. Tests that call Nomba must use **sandbox** credentials. CI never has access to Nomba credentials.
+
 ## Development
 
 ```bash
@@ -323,6 +325,10 @@ On each push to `main`, release-please keeps a release PR up to date. That PR ca
 - API docs: https://developer.nomba.com
 - Documented API/SDK discrepancies: [CORRECTIONS.md](CORRECTIONS.md)
 - Changes: [CHANGELOG.md](CHANGELOG.md)
+
+## Contributing
+
+See the [NombaOSS contributing guide](https://github.com/NombaOSS/.github/blob/main/CONTRIBUTING.md) and [security policy](https://github.com/NombaOSS/.github/blob/main/SECURITY.md). Pull requests need a passing CI run and a review from [@NombaOSS/maintainers](CODEOWNERS).
 
 ## License
 
