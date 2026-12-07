@@ -1,0 +1,7 @@
+parameters:
+    level: 8
+    paths:
+        - src
+    # Resource methods pass through raw API responses as array, not fully-typed shapes; tests use loose fakes.
+    ignoreErrors:
+        - identifier: missingType.iterableValue

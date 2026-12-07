@@ -1,4 +1,4 @@
-name: CI
+name: ci
 
 on:
   push:
@@ -9,33 +9,48 @@ permissions:
   contents: read
 
 jobs:
-  ci:
-    name: ci (${{ matrix.php-version }})
+  test:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        php-version: ["8.1", "8.2", "8.3", "8.4", "8.5"]
+        php: ['8.1', '8.2', '8.3', '8.4', '8.5']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
-          php-version: ${{ matrix.php-version }}
+          php-version: ${{ matrix.php }}
           coverage: none
-          tools: composer
-      - name: Validate, install and run the package's checks
-        run: |
-          if [ ! -f composer.json ]; then
-            echo "::notice::No composer.json yet; nothing to check."
-            exit 0
-          fi
-          composer validate --strict
-          composer update --no-interaction --no-progress --prefer-dist --no-plugins
-          composer audit
-          for script in cs-check analyse test; do
-            if jq -e --arg s "$script" '.scripts[$s]' composer.json >/dev/null; then
-              composer run-script --no-interaction "$script"
-            fi
-          done
+      - run: composer validate --strict
+      - run: composer install --prefer-dist --no-progress
+      - run: composer audit
+      - run: composer test
+
+  analyse:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.4'
+          coverage: none
+      - run: composer install --prefer-dist --no-progress
+      - run: composer analyse
+
+  coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.4'
+          coverage: pcov
+      - run: composer install --prefer-dist --no-progress
+      - run: composer coverage
+      - run: php scripts/check-coverage.php build/clover.xml 90
