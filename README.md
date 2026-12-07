@@ -309,22 +309,22 @@ composer coverage    # PHPUnit with a Clover report; CI gates at 90% line covera
 
 ## Releasing
 
-Releases are automated with [release-please](https://github.com/googleapis/release-please). Write commit messages (or squash-merge PR titles) as [Conventional Commits](https://www.conventionalcommits.org):
+Releases are automated. PRs are squash-merged, so write each PR title as a [Conventional Commit](https://www.conventionalcommits.org); the `pr-title` check enforces this.
 
-| Commit | Release |
+| PR title | Release |
 |---|---|
-| `fix: ...` | patch (1.0.0 → 1.0.1) |
+| `fix: ...`, `perf: ...`, `revert: ...` | patch (1.0.0 → 1.0.1) |
 | `feat: ...` | minor (1.0.0 → 1.1.0) |
-| `feat!: ...` or a `BREAKING CHANGE:` footer | major (1.0.0 → 2.0.0) |
-| `docs:`, `chore:`, `test:`, `refactor:` | no release on their own |
+| `feat!: ...` (any type with `!`) | major (1.0.0 → 2.0.0) |
+| `docs:`, `chore:`, `test:`, `refactor:`, `ci:`, `build:`, `style:` | no release on their own |
 
-On each push to `main`, release-please keeps a release PR up to date. That PR carries the next version, the `CHANGELOG.md` entry and the `@version` in every source header. Merging it tags the release, and Packagist reads the version from the tag. Don't edit `CHANGELOG.md` or the `@version` tags by hand. When you add a source file, add it to `extra-files` in `release-please-config.json`; the test suite fails until you do.
+On each push to `main`, the `release` workflow runs CI and works out the next version from the PR titles since the last `vX.Y.Z` tag. If there is one, it waits for a maintainer to approve the `release` environment in the Actions run, then creates the tag and GitHub Release. Packagist reads the version from the tag. Nothing is committed back to `main`, and `composer.json` has no `version` field.
 
 ## Links
 
 - API docs: https://developer.nomba.com
 - Documented API/SDK discrepancies: [CORRECTIONS.md](CORRECTIONS.md)
-- Changes: [CHANGELOG.md](CHANGELOG.md)
+- Changes: [GitHub Releases](https://github.com/NombaOSS/nomba-php-sdk/releases)
 
 ## Contributing
 

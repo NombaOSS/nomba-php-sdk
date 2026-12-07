@@ -11,7 +11,6 @@ declare(strict_types=1);
  * @package Nomba\SDK
  * @author Nomba <support@nomba.com>
  * @license MIT
- * @version 1.0.0 x-release-please-version
  * @link https://developer.nomba.com
  * @since 1.0.0
  * @category Nomba
@@ -20,6 +19,7 @@ declare(strict_types=1);
 
 namespace Nomba;
 
+use Composer\InstalledVersions;
 use Nomba\Accounts\V1\Accounts;
 use Nomba\VirtualAccounts\V1\VirtualAccounts;
 use Nomba\Checkout\V1\Checkout;
@@ -54,9 +54,7 @@ final class Nomba
         'sandbox' => 'https://sandbox.nomba.com',
     ];
 
-    // Sent as X-Nomba-Php-Sdk-Version on every request, mirroring nomba-node-sdk's build-time SDK_VERSION
-    // header. Bumped by release-please alongside the @version docblock tag above.
-    private const SDK_VERSION = '1.0.0'; // x-release-please-version
+    private const PACKAGE = 'nomba/nomba-php-sdk';
 
     // Docs: refresh the access_token at least 5 minutes before it expires.
     private const REFRESH_MARGIN_S = 300;
@@ -429,7 +427,7 @@ final class Nomba
             $body === [] => '{}',
             default => json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES),
         };
-        $headers = ['accountId' => $this->accountId, 'X-Nomba-Php-Sdk-Version' => self::SDK_VERSION];
+        $headers = ['accountId' => $this->accountId, 'X-Nomba-Php-Sdk-Version' => self::sdkVersion()];
         if ($payload !== null) {
             $headers['Content-Type'] = 'application/json';
         }
@@ -515,5 +513,13 @@ final class Nomba
             throw new \RuntimeException('Network error: ' . curl_error($ch));
         }
         return [curl_getinfo($ch, CURLINFO_RESPONSE_CODE), $raw];
+    }
+
+    private static function sdkVersion(): string
+    {
+        if (!class_exists(InstalledVersions::class) || !InstalledVersions::isInstalled(self::PACKAGE)) {
+            return 'unknown';
+        }
+        return ltrim(InstalledVersions::getPrettyVersion(self::PACKAGE) ?? 'unknown', 'v');
     }
 }
