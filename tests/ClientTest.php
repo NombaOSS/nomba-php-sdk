@@ -24,6 +24,14 @@ final class ClientTest extends TestCase
         $this->assertSame(['grant_type' => 'client_credentials', 'client_id' => 'cid', 'client_secret' => 'secret'], $call['body']);
     }
 
+    public function testSendsTheInstalledPackageVersion(): void
+    {
+        $this->nomba->issueToken();
+        $expected = ltrim((string) \Composer\InstalledVersions::getPrettyVersion('nomba/nomba-php-sdk'), 'v');
+        $this->assertNotSame('', $expected);
+        $this->assertSame($expected, $this->calls[0]['headers']['X-Nomba-Php-Sdk-Version']);
+    }
+
     public function testSandboxUsesTheSandboxBaseUrl(): void
     {
         $this->queue = [self::ok(self::token(1))];

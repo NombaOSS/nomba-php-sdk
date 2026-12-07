@@ -11,7 +11,6 @@ declare(strict_types=1);
  * @package Nomba\SDK
  * @author Nomba <support@nomba.com>
  * @license MIT
- * @version 1.0.0 x-release-please-version
  * @link https://developer.nomba.com
  * @since 1.0.0
  * @category Nomba
